@@ -125,7 +125,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       : new YaciProvider(config.url);
   }
   if (config.kind === "blockfrost-key") return new BlockfrostProvider(config.projectId);
-  if (config.kind === "koios") return new KoiosChainProvider(config.network);
+  if (config.kind === "koios") return new KoiosChainProvider(config.network, (process.env.KOIOS_API_KEY ?? "").trim() || undefined);
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   return new BlockfrostProvider(config.url);
 }

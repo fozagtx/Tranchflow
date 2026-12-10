@@ -41,6 +41,7 @@ import {
   paymentKeyHash,
   verifyTerms,
 } from "./contract.js";
+import { buildLocks, dateLock, LOCK_METADATA_LABEL, lockRecordFrom, specDatum, vestingSchedule } from "./locks.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { chainTime, launchSettings, ProtocolSettings } from "./settings.js";
 
@@ -388,4 +389,87 @@ function claimWith(lock: Lock, now: number, unit: string, datum: VestingDatum, s
     );
     expect(await fetchLocks(provider, unit, 0)).toHaveLength(0);
   }, 600_000);
+
+  it("locks an existing token for many recipients; nothing moves early; each claims on schedule", async () => {
+    const provider = new YaciProvider(indexerUrl, adminUrl);
+    const creator = await fundedWallet(provider);
+    const recipient = await fundedWallet(provider);
+    const creatorAddress = await creator.getChangeAddress();
+    const creatorKey = paymentKeyHash(creatorAddress);
+    const recipientAddress = await recipient.getChangeAddress();
+    const recipientKey = paymentKeyHash(recipientAddress);
+    const network = await devnet(provider);
+    const builder = new TxBuilder({ network, provider });
+
+    // A token to lock: launched here, but buildLocks treats it like any other.
+    const settingsLaunch = await launchSettings({ provider, wallet: creator, network, applyDelay: 0, launchFee: 2_000_000n });
+    await submit(settingsLaunch.built, provider);
+    const settings = new ProtocolSettings({ provider, wallet: creator, network, deployment: settingsLaunch.deployment });
+    const { utxo, state } = await settings.fetch();
+    const { built: minted, unit } = await buildLaunch({
+      builder,
+      payer: creator,
+      ticker: "LOCKT",
+      supply: 1_000_000n,
+      specs: [{ label: "Team", beneficiary: creatorKey, bps: 100, cliffMs: 600_000, durationMs: 600_000 }],
+      settings: { utxo, ref: settings.ref, fee: state.fee },
+      now: await chainTime(provider),
+      networkId: 0,
+      recoveryGraceMs: 600_000,
+      ttlMs: 30_000,
+    });
+    await submit(minted, provider);
+
+    // One transaction, two recipients' worth of locks: a date lock and a vesting schedule.
+    const now = await chainTime(provider);
+    const specs = [
+      dateLock(recipientKey, 300n, now + 40_000, "Date lock"),
+      vestingSchedule(recipientKey, 200n, now, 5_000, 30_000, "Vesting"),
+    ];
+    const locked = await buildLocks({
+      builder,
+      payer: creator,
+      unit,
+      kind: "airdrop",
+      name: "Test drop",
+      specs,
+      networkId: 0,
+      now,
+      recoveryGraceMs: 20_000,
+    });
+    const lockTx = await submit(locked.built, provider);
+    expect(locked.total).toBe(500n);
+    expect(locked.locker).toBe(creatorKey);
+
+    // Each spec has its own vesting UTxO with exactly its datum and amount.
+    const mine = async () => (await fetchLocks(provider, unit, 0)).filter((l) => l.datum.beneficiary.hash === recipientKey);
+    const locks = await mine();
+    expect(locks).toHaveLength(2);
+    for (const spec of specs) {
+      const lock = locks.find((l) => l.datum.endTime === spec.endTime)!;
+      expect(lock.datum).toEqual(specDatum(unit, creatorKey, spec, 20_000));
+      expect(lock.remaining).toBe(spec.amount);
+    }
+
+    // The transaction describes itself in metadata 7415.
+    const rows: { label: string; json_metadata: unknown }[] = await provider.get(`txs/${lockTx}/metadata`);
+    const record = lockRecordFrom(rows.find((r) => String(r.label) === String(LOCK_METADATA_LABEL))?.json_metadata);
+    expect(record).toEqual({ v: 1, kind: "airdrop", name: "Test drop", unit, count: 2 });
+
+    // Before the unlock date, taking the date lock is rejected.
+    const dateLockUtxo = () => mine().then((ls) => ls.find((l) => l.datum.endTime === specs[0]!.endTime));
+    const early = await attemptEarlyWithdrawal({ builder, payer: recipient, lock: (await dateLockUtxo())!, now: await chainTime(provider) });
+    expect(early.rejected).toBe(true);
+
+    // After it, the recipient claims all 300 and the lock is gone.
+    await waitUntil(provider, specs[0]!.endTime + 2_000);
+    await submit(await buildClaim({ builder, payer: recipient, lock: (await dateLockUtxo())!, now: await chainTime(provider) }), provider);
+    expect(await dateLockUtxo()).toBeUndefined();
+    const held = (await provider.fetchAddressUTxOs(recipientAddress, unit)).reduce(
+      (s, u) => s + BigInt(u.output.amount.find((a) => a.unit === unit)?.quantity ?? "0"),
+      0n,
+    );
+    expect(held).toBe(300n);
+  }, 600_000);
 });
+

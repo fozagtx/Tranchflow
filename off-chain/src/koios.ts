@@ -20,19 +20,30 @@ class NotFound extends Error {}
 
 export class KoiosChainProvider extends KoiosProvider {
   readonly baseUrl: string;
+  private readonly token?: string;
 
-  constructor(network: KoiosNetwork) {
-    // The network-name form sends no Authorization header: the public tier
-    // needs none (the URL form always sends "Bearer undefined", which Koios
-    // rejects).
-    super(network === "mainnet" ? "api" : network);
+  /**
+   * `token` is an optional Koios API key (koios.rest profile) for higher rate
+   * limits. Without one the public tier is used, which needs no header at all
+   * (the URL form of the parent constructor always sends "Bearer undefined",
+   * which Koios rejects, so the network-name form is used).
+   */
+  constructor(network: KoiosNetwork, token?: string) {
+    const name = network === "mainnet" ? "api" : network;
+    if (token) super(name, token);
+    else super(name);
     this.baseUrl = BASE[network];
+    this.token = token || undefined;
   }
 
   private async call(path: string, body?: unknown): Promise<any> {
     const res = await fetch(`${this.baseUrl}/${path}`, {
       method: body === undefined ? "GET" : "POST",
-      headers: { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: {
+        accept: "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`Koios ${path}: HTTP ${res.status}`);

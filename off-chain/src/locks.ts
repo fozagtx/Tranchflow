@@ -88,6 +88,15 @@ export function specDatum(unit: string, locker: string, spec: LockSpec, graceMs:
 /** What a lock transaction publishes about itself, in metadata 7415. */
 export type LockRecord = { v: 1; kind: LockKind; name: string; unit: string; count: number };
 
+/**
+ * The record as written on chain. Metadata strings are capped at 64 bytes and
+ * a unit (56 hex of policy + up to 64 of asset name) is longer, so the policy
+ * id and asset name go in separate fields.
+ */
+export function lockRecordMetadata(r: LockRecord) {
+  return { v: r.v, kind: r.kind, name: r.name, policy: r.unit.slice(0, 56), asset: r.unit.slice(56), count: r.count };
+}
+
 /** Metadata strings are capped at 64 bytes. */
 function clip(text: string, max = 60): string {
   let out = "";
@@ -99,10 +108,18 @@ function clip(text: string, max = 60): string {
 }
 
 export function lockRecordFrom(value: unknown): LockRecord | null {
-  const v = value as Partial<LockRecord> | null;
-  if (!v || Number(v.v) !== 1 || typeof v.unit !== "string") return null;
+  const v = value as (Partial<LockRecord> & { policy?: unknown; asset?: unknown }) | null;
+  if (!v || Number(v.v) !== 1) return null;
+  // On chain: policy + asset. A single `unit` string is also read, for short units.
+  const unit =
+    typeof v.policy === "string" && /^[0-9a-f]{56}$/.test(v.policy)
+      ? v.policy + (typeof v.asset === "string" ? v.asset : "")
+      : typeof v.unit === "string"
+        ? v.unit
+        : null;
+  if (!unit) return null;
   if (!["lock", "vesting", "airdrop", "payment"].includes(String(v.kind))) return null;
-  return { v: 1, kind: v.kind as LockKind, name: String(v.name ?? ""), unit: v.unit, count: Number(v.count ?? 0) };
+  return { v: 1, kind: v.kind as LockKind, name: String(v.name ?? ""), unit, count: Number(v.count ?? 0) };
 }
 
 export type LockRequest = {
@@ -151,7 +168,7 @@ export async function buildLocks(r: LockRequest) {
       }),
     ),
     validity({ until: r.now + 15 * 60 * 1000 }),
-    metadata({ metadataLabel: LOCK_METADATA_LABEL, value: record }),
+    metadata({ metadataLabel: LOCK_METADATA_LABEL, value: lockRecordMetadata(record) }),
   ];
   if (r.fee && r.fee.lovelace > 0n) {
     parts.push(

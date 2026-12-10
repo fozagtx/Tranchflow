@@ -67,7 +67,7 @@ export function chain(): Promise<Chain> {
     const projectId = (process.env.BLOCKFROST_PROJECT_ID ?? "").trim();
     const name = (process.env.CARDANO_NETWORK ?? "preprod") as "preprod" | "preview" | "mainnet";
     // Blockfrost when a key is set; otherwise Koios, the free public API.
-    const provider = (projectId ? new BlockfrostProvider(projectId) : new KoiosChainProvider(name)) as unknown as Provider;
+    const provider = (projectId ? new BlockfrostProvider(projectId) : new KoiosChainProvider(name, (process.env.KOIOS_API_KEY ?? "").trim() || undefined)) as unknown as Provider;
     return { provider, network: name, networkId: name === "mainnet" ? 1 : 0, name };
   })();
   cached.catch(() => {
