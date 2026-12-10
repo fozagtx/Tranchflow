@@ -540,3 +540,55 @@ export async function lockedTokens(): Promise<
     }))
     .sort((a, b) => b.lastEnd - a.lastEnd);
 }
+
+/** Locks where `keyHash` is the recipient or the locker, for the wallet dashboard. */
+export async function locksOfKey(keyHash: string): Promise<{ incoming: LockRow[]; created: LockRow[]; now: number }> {
+  const c = await chain();
+  const now = await chainNow();
+  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const incoming: LockRow[] = [];
+  const created: LockRow[] = [];
+  for (const utxo of utxos) {
+    if (!utxo.output.plutusData) continue;
+    let datum;
+    try {
+      datum = decodeVestingDatum(utxo.output.plutusData);
+    } catch {
+      continue;
+    }
+    const mine = datum.beneficiary.hash === keyHash;
+    const made = datum.locker.hash === keyHash;
+    if (!mine && !made) continue;
+    const asset = datum.vesting.find((a) => a.policyId);
+    if (!asset) continue;
+    const unit = asset.policyId + asset.assetName;
+    const remaining = BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+    const vested = vestedAt(asset.total, datum.startTime, datum.endTime, now);
+    const released = asset.total - remaining;
+    const record = await lockRecordOf(utxo.input.txHash);
+    const launch = !record && (await tryGet(`txs/${utxo.input.txHash}/metadata`))?.some?.(
+      (r: { label: string }) => String(r.label) === String(LAUNCH_METADATA_LABEL),
+    );
+    const row: LockRow = {
+      txHash: utxo.input.txHash,
+      outputIndex: utxo.input.outputIndex,
+      unit,
+      ticker: hexText(asset.assetName),
+      kind: launch ? "launch" : (record?.kind ?? "lock"),
+      name: launch ? "Launch allocation" : record?.name || "",
+      beneficiary: datum.beneficiary.hash,
+      locker: datum.locker.hash,
+      total: asset.total.toString(),
+      remaining: remaining.toString(),
+      startTime: datum.startTime,
+      endTime: datum.endTime,
+      recoveryTime: datum.recoveryTime,
+      vested: vested.toString(),
+      claimable: (vested > released ? vested - released : 0n).toString(),
+    };
+    if (mine) incoming.push(row);
+    if (made) created.push(row);
+  }
+  const byEnd = (a: LockRow, b: LockRow) => a.endTime - b.endTime;
+  return { incoming: incoming.sort(byEnd), created: created.sort(byEnd), now };
+}

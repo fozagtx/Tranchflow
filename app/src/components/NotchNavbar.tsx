@@ -52,7 +52,7 @@ export function NotchNavbar() {
                   ))}
                 </nav>
               </div>
-              <Link href="/lock" className="nn-cta">
+              <Link href="/dashboard" className="nn-cta">
                 Open app
               </Link>
               <button className="nn-burger" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
@@ -78,7 +78,7 @@ export function NotchNavbar() {
               {l.label}
             </Link>
           ))}
-          <Link href="/lock" className="nn-cta" onClick={() => setOpen(false)}>
+          <Link href="/dashboard" className="nn-cta" onClick={() => setOpen(false)}>
             Open app
           </Link>
         </nav>

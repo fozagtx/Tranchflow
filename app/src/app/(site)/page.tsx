@@ -127,7 +127,7 @@ export default async function LandingPage() {
               that proves it.
             </p>
             <div className="lp-actions lp-rise d3">
-              <Link className="lp-btn lp-btn--ink" href="/lock">
+              <Link className="lp-btn lp-btn--ink" href="/dashboard">
                 Open app
               </Link>
               <Link className="lp-btn lp-btn--outline" href="/launches">
@@ -297,7 +297,7 @@ export default async function LandingPage() {
             <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
           </div>
           <div className="lp-actions">
-            <Link className="lp-btn lp-btn--ink" href="/lock">
+            <Link className="lp-btn lp-btn--ink" href="/dashboard">
               Open app
             </Link>
             <Link className="lp-btn lp-btn--outline" href="/launches">
