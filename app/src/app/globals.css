@@ -73,7 +73,7 @@ main.shell { flex: 1; }
 }
 .top .shell { display: flex; align-items: center; gap: 16px; height: 64px; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 17px; letter-spacing: -0.03em; text-decoration: none; flex: none; }
-.brand-mark { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 11px; }
+.brand svg { flex: none; }
 .nav { display: flex; gap: 4px; flex: 1; justify-content: center; }
 .nav a {
   text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 500;
@@ -262,3 +262,18 @@ main.shell { flex: 1; }
   .nav { display: none; }
   .top .shell { justify-content: space-between; }
 }
+
+/* Catalog */
+.catalog-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.catalog-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--hair-soft); flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tab { border: 0; background: none; padding: 7px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); cursor: pointer; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+.tab:hover { background: #eeece5; color: var(--ink); }
+.tab.on { background: var(--ink); color: #fff; }
+.tab .count { font-family: var(--mono); font-size: 11px; opacity: 0.6; margin-left: 4px; }
+.token-cell { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.token-cell .sub { display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-family: var(--mono); font-size: 11px; font-weight: 500; flex: none; }
+.meter { width: 96px; height: 6px; border-radius: 99px; background: var(--unlocked); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 10px; }
+.meter > span { display: block; height: 100%; background: var(--ink); }
+@media (max-width: 880px) { .table th:nth-child(2), .table td:nth-child(2), .table th:nth-child(6), .table td:nth-child(6) { display: none; } }

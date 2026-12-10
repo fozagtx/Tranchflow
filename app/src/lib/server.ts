@@ -282,6 +282,57 @@ export async function listLaunches(limit = 20): Promise<LaunchListItem[]> {
   return items.filter((i): i is LaunchListItem => i !== null);
 }
 
+/**
+ * Every launch, newest first, each one verified the same way as its trust page.
+ * Candidates come from the launch metadata label when the indexer can list it
+ * (Blockfrost); otherwise from the locks sitting at the vesting script, whose
+ * transaction is the launch for any lock not yet claimed from. A candidate is
+ * listed only if its published terms hash to its policy id.
+ */
+export async function catalog(limit = 40): Promise<LaunchView[]> {
+  const hints = new Map<string, Set<string>>();
+  const add = (policyId: string, txHash: string) => {
+    if (!hints.has(policyId)) hints.set(policyId, new Set());
+    hints.get(policyId)!.add(txHash);
+  };
+  const rows: { tx_hash: string; json_metadata: unknown }[] | null = await tryGet(
+    `metadata/txs/labels/${LAUNCH_METADATA_LABEL}?order=desc&count=${limit}`,
+  );
+  if (rows) {
+    for (const row of rows) {
+      try {
+        add(policyIdOf(termsFromMetadata(row.json_metadata).terms), row.tx_hash);
+      } catch {
+        // not a launch
+      }
+    }
+  } else {
+    const c = await chain();
+    const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+    for (const utxo of utxos) {
+      if (!utxo.output.plutusData) continue;
+      try {
+        const [asset] = decodeVestingDatum(utxo.output.plutusData).vesting;
+        if (asset?.policyId) add(asset.policyId, utxo.input.txHash);
+      } catch {
+        // not a vesting datum
+      }
+    }
+  }
+  const views = await Promise.all(
+    [...hints].slice(0, limit).map(async ([policyId, txs]) => {
+      for (const tx of txs) {
+        const result = await readLaunch(policyId, tx).catch(() => null);
+        if (result?.status === "verified") return result;
+      }
+      return null;
+    }),
+  );
+  return views
+    .filter((v): v is LaunchView => v !== null)
+    .sort((x, y) => (y.launchedAt ?? 0) - (x.launchedAt ?? 0));
+}
+
 /** Every vesting position whose beneficiary is `keyHash`, across launches. */
 export async function positionsOf(keyHash: string): Promise<Position[]> {
   const c = await chain();
