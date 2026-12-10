@@ -98,6 +98,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Allocation cards */
 .alloc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.alloc-grid > .card { margin-top: 0; }
 .alloc h3 { margin: 0; font-size: 17px; }
 .alloc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 13px; margin-top: 14px; }
@@ -124,7 +125,7 @@ button, input, select { font: inherit; color: inherit; }
 .input.mono { font-size: 13px; }
 .row { display: grid; gap: 14px; }
 .row.two { grid-template-columns: 1fr 1fr; }
-.row.four { grid-template-columns: 1.3fr 0.7fr 0.8fr 0.8fr; }
+.row.three { grid-template-columns: 1fr 1fr 1fr; }
 .error { color: var(--red); font-size: 13.5px; }
 .note { font-size: 13.5px; background: var(--paper); border: 1px dashed var(--line-strong); border-radius: 8px; padding: 12px 14px; }
 
@@ -147,7 +148,7 @@ button, input, select { font: inherit; color: inherit; }
 
 @media (max-width: 820px) {
   .stats { grid-template-columns: 1fr 1fr; }
-  .alloc-grid, .layout-wizard, .row.two, .row.four { grid-template-columns: 1fr; }
+  .alloc-grid, .layout-wizard, .row.two, .row.three { grid-template-columns: 1fr; }
   .hero h1 { font-size: 34px; }
   .nav { display: none; }
 }

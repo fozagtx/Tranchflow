@@ -47,8 +47,9 @@ export function VestingChart({ launchedAt, startTime, endTime, amount, released,
       <text x={nowX + 4} y={pad.t} fontSize="11" fill="var(--green)" fontFamily="var(--mono)">
         now
       </text>
-      <text x={x(startTime)} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)" textAnchor="start">
-        cliff ends {date(startTime).split(",")[0]}
+      <circle cx={x(startTime)} cy={y(0)} r={3} fill="var(--ink)" />
+      <text x={pad.l} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)" textAnchor="start">
+        launch
       </text>
       <text x={W - pad.r} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)" textAnchor="end">
         fully vested {date(endTime).split(",")[0]}

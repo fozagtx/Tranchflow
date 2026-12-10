@@ -13,11 +13,18 @@ export async function generateMetadata({ params }: { params: Promise<{ policyId:
   return { title: `Lock check ${short(policyId, 6)} · Unrugged Launch` };
 }
 
-export default async function TrustPage({ params }: { params: Promise<{ policyId: string }> }) {
+export default async function TrustPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ policyId: string }>;
+  searchParams: Promise<{ tx?: string }>;
+}) {
   const { policyId } = await params;
+  const { tx } = await searchParams;
   let result;
   try {
-    result = await readLaunch(policyId.toLowerCase());
+    result = await readLaunch(policyId.toLowerCase(), tx?.toLowerCase());
   } catch (e) {
     return (
       <div className="verdict wait" style={{ marginTop: 40 }}>

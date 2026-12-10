@@ -182,6 +182,8 @@ export async function launch(
     now: await chainTime(provider),
     networkId: env.networkId,
     recoveryGraceMs: 30 * DAY_MS,
+    // A devnet forecasts only a few minutes of slots: keep the window short.
+    ttlMs: env.provider.kind === "yaci" ? 60_000 : undefined,
   });
   await built.sign();
   await built.submit();

@@ -42,6 +42,8 @@ export async function POST(request: Request) {
       settings: { utxo: s.utxo!, ref: s.ref, fee: s.fee },
       now: await chainNow(),
       networkId: c.networkId,
+      // A devnet forecasts only a few minutes of slots: keep the window short.
+      ttlMs: c.name === "devnet" ? 60_000 : undefined,
     });
     return Response.json({
       tx: built.tx,

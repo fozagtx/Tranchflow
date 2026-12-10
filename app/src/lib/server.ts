@@ -133,14 +133,19 @@ const hexToText = (hex: string) => {
 };
 
 /** The launch terms published in a transaction's metadata, or null. */
-async function termsOfTx(txHash: string): Promise<{ terms: LaunchTerms; ticker: string } | null> {
-  const rows: { label: string; json_metadata: unknown }[] | null = await tryGet(
+async function termsOfTx(
+  txHash: string,
+): Promise<{ terms: LaunchTerms; ticker: string; blockTime: number | null } | null> {
+  const rows: { label: string; json_metadata: unknown; block_time?: number }[] | null = await tryGet(
     `txs/${txHash}/metadata`,
   );
   const row = rows?.find((r) => String(r.label) === String(LAUNCH_METADATA_LABEL));
   if (!row) return null;
   try {
-    return termsFromMetadata(row.json_metadata);
+    return {
+      ...termsFromMetadata(row.json_metadata),
+      blockTime: row.block_time ? Number(row.block_time) * 1000 : null,
+    };
   } catch {
     return null;
   }
@@ -151,7 +156,7 @@ async function termsOfTx(txHash: string): Promise<{ terms: LaunchTerms; ticker: 
  * ours only if the terms in its minting transaction hash to its policy id
  * under this project's launch script.
  */
-export async function readLaunch(policyId: string): Promise<TrustResult> {
+export async function readLaunch(policyId: string, hintTx?: string): Promise<TrustResult> {
   if (!/^[0-9a-f]{56}$/.test(policyId)) {
     return { status: "not-ours", policyId, reason: "That is not a policy id." };
   }
@@ -159,13 +164,15 @@ export async function readLaunch(policyId: string): Promise<TrustResult> {
   const assets: { asset: string; quantity: string }[] | null = await tryGet(
     `assets/policy/${policyId}`,
   );
-  if (!assets || assets.length === 0) return { status: "not-found", policyId };
-  if (assets.length !== 1) {
+  if (assets && assets.length > 1) {
     return { status: "not-ours", policyId, reason: "This policy minted more than one asset name." };
   }
-  const unit = assets[0]!.asset;
-  const info = await tryGet(`assets/${unit}`);
-  const launchTx: string | undefined = info?.initial_mint_tx_hash;
+  const info = assets?.[0] ? await tryGet(`assets/${assets[0].asset}`) : null;
+  // Indexers without asset endpoints (a local Yaci devnet) need the launch
+  // transaction as a hint. That is safe: the terms must still hash to the
+  // policy id below, so a wrong hint cannot fake a lock.
+  const launchTx: string | undefined =
+    info?.initial_mint_tx_hash ?? (hintTx && /^[0-9a-f]{64}$/.test(hintTx) ? hintTx : undefined);
   if (!launchTx) return { status: "not-found", policyId };
   const published = await termsOfTx(launchTx);
   if (!published) {
@@ -176,6 +183,10 @@ export async function readLaunch(policyId: string): Promise<TrustResult> {
     };
   }
   const { terms, ticker } = published;
+  const unit = policyId + terms.tokenName;
+  if (assets?.[0] && assets[0].asset !== unit) {
+    return { status: "not-ours", policyId, reason: "The minted asset name does not match the launch terms." };
+  }
   if (!verifyTerms(terms, policyId)) {
     return {
       status: "not-ours",
@@ -187,7 +198,7 @@ export async function readLaunch(policyId: string): Promise<TrustResult> {
 
   const now = await chainNow();
   const tx = await tryGet(`txs/${launchTx}`);
-  const launchedAt = tx?.block_time ? Number(tx.block_time) * 1000 : null;
+  const launchedAt = tx?.block_time ? Number(tx.block_time) * 1000 : published.blockTime;
   const states = allocationStates(terms, policyId, await fetchLocks(c.provider, unit, c.networkId), now);
   const sum = (f: (s: (typeof states)[number]) => bigint) => states.reduce((t, s) => t + f(s), 0n);
   const committed = sum((s) => s.amount);

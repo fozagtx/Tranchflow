@@ -175,7 +175,7 @@ export function LaunchWizard() {
               />
               <span className="hint">Only this key can claim. Defaults to your connected wallet.</span>
             </div>
-            <div className="row four">
+            <div className="row three">
               <div className="field">
                 <label>Share of supply</label>
                 <input
