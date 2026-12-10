@@ -37,11 +37,12 @@ export function date(ms: number): string {
 export function duration(ms: number): string {
   const abs = Math.abs(ms);
   const day = 86_400_000;
-  if (abs >= 365 * day) return `${+(abs / (365 * day)).toFixed(1)} years`;
-  if (abs >= 60 * day) return `${Math.round(abs / (30 * day))} months`;
-  if (abs >= day) return `${Math.round(abs / day)} days`;
-  if (abs >= 3_600_000) return `${Math.round(abs / 3_600_000)} hours`;
-  return `${Math.max(1, Math.round(abs / 60_000))} minutes`;
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (abs >= 365 * day) return unit(+(abs / (365 * day)).toFixed(1), "year");
+  if (abs >= 60 * day) return unit(Math.round(abs / (30 * day)), "month");
+  if (abs >= day) return unit(Math.round(abs / day), "day");
+  if (abs >= 3_600_000) return unit(Math.round(abs / 3_600_000), "hour");
+  return unit(Math.max(1, Math.round(abs / 60_000)), "minute");
 }
 
 export function short(hash: string, keep = 8): string {

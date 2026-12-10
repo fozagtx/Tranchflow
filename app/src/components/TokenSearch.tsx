@@ -17,8 +17,8 @@ export function TokenSearch() {
       }}
     >
       <input
-        className="input mono"
-        placeholder="Paste a policy id (or a policy id + asset name)"
+        className="input mono" style={{ borderRadius: 999, paddingLeft: 18 }}
+        placeholder="Paste a policy id to check its lock"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         aria-label="Policy id"

@@ -43,6 +43,16 @@ build: build-on-chain build-off-chain
 test: build-on-chain test-on-chain test-off-chain test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
+# --- Unrugged Launch ---
+# Deploy to preprod: Settings, two demo launches, README table.
+# Needs BLOCKFROST_PROJECT_ID and MNEMONIC in off-chain/.env.local.
+deploy: build-on-chain
+    @just -f off-chain/Justfile deploy
+
+# Run the web app against preprod (needs app/.env.local, see app/.env.example).
+frontend:
+    cd app && npm install --no-fund --no-audit --loglevel=error && npm run dev
+
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean

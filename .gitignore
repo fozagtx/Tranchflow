@@ -28,3 +28,6 @@ Thumbs.db
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+
+# Local devnet Settings deployment (preprod one is committed)
+off-chain/settings.preview.json
