@@ -9,7 +9,7 @@ const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const display = Instrument_Serif({ variable: "--font-display", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Unrugged Launch",
+  title: "Sluice",
   description: "Token launches where the team allocation is locked in vesting at mint. Check the lock before you buy.",
 };
 

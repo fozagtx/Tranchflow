@@ -62,7 +62,7 @@ const canRun = indexerUrl !== "" && hasBlueprint();
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBlueprint()) {
-  describe("Unrugged Launch on a Yaci devnet", () => {
+  describe("Sluice on a Yaci devnet", () => {
     it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
       throw new Error("Devnet is live but no bundled blueprint: build on-chain first.");
     });
@@ -160,7 +160,7 @@ function claimWith(lock: Lock, now: number, unit: string, datum: VestingDatum, s
   ];
 }
 
-(canRun ? describe : describe.skip)("Unrugged Launch on a Yaci devnet", () => {
+(canRun ? describe : describe.skip)("Sluice on a Yaci devnet", () => {
   it("locks at launch, rejects dishonest withdrawals, pays only what has vested", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
     const team = await fundedWallet(provider);

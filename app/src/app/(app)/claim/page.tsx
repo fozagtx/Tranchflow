@@ -1,6 +1,6 @@
 import { ClaimList } from "@/components/ClaimList";
 
-export const metadata = { title: "Claim vested tokens · Unrugged Launch" };
+export const metadata = { title: "Claim vested tokens · Sluice" };
 
 export default function ClaimPage() {
   return (

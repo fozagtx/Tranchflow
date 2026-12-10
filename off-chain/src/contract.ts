@@ -43,7 +43,7 @@ import {
   vestedAt,
 } from "./schedule.js";
 
-// Core, framework-agnostic bindings for Unrugged Launch. No Node-only
+// Core, framework-agnostic bindings for Sluice. No Node-only
 // dependencies: safe in a browser bundle and in a server route.
 //
 // A launch is one transaction that spends a seed UTxO, mints the whole supply
@@ -266,7 +266,7 @@ export function termsMetadata(terms: LaunchTerms, ticker: string) {
 /** Read the terms back from the JSON form of that metadata value. */
 export function termsFromMetadata(value: unknown): { terms: LaunchTerms; ticker: string } {
   const v = value as { v?: unknown; ticker?: unknown; terms?: unknown };
-  if (Number(v?.v) !== 1 || !Array.isArray(v.terms)) throw new Error("Not Unrugged launch metadata");
+  if (Number(v?.v) !== 1 || !Array.isArray(v.terms)) throw new Error("Not Sluice launch metadata");
   return {
     terms: termsFromJson(hexUtf8(v.terms.join(""))),
     ticker: typeof v.ticker === "string" ? v.ticker : "",

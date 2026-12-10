@@ -7,8 +7,9 @@ import { useState } from "react";
 import { Mark } from "@/components/Mark";
 
 const LINKS = [
-  { label: "How it works", href: "/#how" },
-  { label: "Launches", href: "/launches" },
+  { label: "Products", href: "/#products" },
+  { label: "Tokens", href: "/launches" },
+  { label: "Claim", href: "/claim" },
   { label: "FAQs", href: "/#faq" },
 ];
 
@@ -39,9 +40,9 @@ export function NotchNavbar() {
             </div>
             <div className="nn-row">
               <div className="nn-left">
-                <Link href="/" className="nn-brand" aria-label="Unrugged Launch home">
+                <Link href="/" className="nn-brand" aria-label="Sluice home">
                   <Mark size={22} />
-                  <span>Unrugged</span>
+                  <span>Sluice</span>
                 </Link>
                 <nav className="nn-links">
                   {LINKS.map((l) => (
@@ -51,8 +52,8 @@ export function NotchNavbar() {
                   ))}
                 </nav>
               </div>
-              <Link href="/launch" className="nn-cta">
-                Launch a token
+              <Link href="/lock" className="nn-cta">
+                Open app
               </Link>
               <button className="nn-burger" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
                 {open ? "✕" : "☰"}
@@ -77,8 +78,8 @@ export function NotchNavbar() {
               {l.label}
             </Link>
           ))}
-          <Link href="/launch" className="nn-cta" onClick={() => setOpen(false)}>
-            Launch a token
+          <Link href="/lock" className="nn-cta" onClick={() => setOpen(false)}>
+            Open app
           </Link>
         </nav>
       )}

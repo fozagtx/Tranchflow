@@ -1,4 +1,4 @@
-// Pure schedule math for Unrugged Launch: no chain access, no Node-only
+// Pure schedule math for Sluice: no chain access, no Node-only
 // dependencies, safe in a browser.
 //
 // The contracts-library vesting contract has no cliff field. A launch maps a

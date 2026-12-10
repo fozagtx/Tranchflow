@@ -53,7 +53,7 @@ export function keyHashOf(addressHex: string): string | null {
   return addressHex.slice(2, 58).toLowerCase();
 }
 
-const STORAGE_KEY = "unrugged.wallet";
+const STORAGE_KEY = "sluice.wallet";
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallets, setWallets] = useState<WalletInfo[]>([]);

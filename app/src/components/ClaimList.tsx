@@ -110,10 +110,10 @@ export function ClaimList() {
                 {p.verified ? <Link href={`/token/${p.policyId}`}>${p.ticker}</Link> : `$${p.ticker}`}{" "}
                 {p.verified ? (
                   <span className="badge" style={{ marginLeft: 8 }}>
-                    Unrugged launch
+                    Sluice launch
                   </span>
                 ) : (
-                  <span className="small error">not an Unrugged launch</span>
+                  <span className="small error">standalone lock</span>
                 )}
               </h3>
               <span className="mono">{amount(p.remaining)} still locked</span>

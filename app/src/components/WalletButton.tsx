@@ -55,7 +55,7 @@ export function WalletButton() {
             </button>
           ))}
           {error && <p className="error" style={{ margin: 8 }}>{error}</p>}
-          <p className="foot">Unrugged never holds a key. Every transaction is signed in your wallet.</p>
+          <p className="foot">Sluice never holds a key. Every transaction is signed in your wallet.</p>
         </div>
       )}
     </div>

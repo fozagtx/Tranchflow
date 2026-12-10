@@ -26,10 +26,13 @@ import {
   vestingScriptAddress,
   fetchLocks,
   YaciProvider,
+  LOCK_METADATA_LABEL,
+  lockRecordFrom,
+  type LockRecord,
 } from "unrugged-launch-off-chain";
 
 import deployments from "@/config/deployments.json";
-import type { LaunchListItem, LaunchView, Position, TrustResult } from "./types";
+import type { Holding, LaunchListItem, LaunchView, LockRow, Position, TrustResult } from "./types";
 
 type Provider = ChainProvider & { get(path: string): Promise<any> };
 
@@ -179,7 +182,7 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
     return {
       status: "not-ours",
       policyId,
-      reason: "Its minting transaction carries no Unrugged launch terms.",
+      reason: "Its minting transaction carries no Sluice launch terms.",
     };
   }
   const { terms, ticker } = published;
@@ -192,7 +195,7 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
       status: "not-ours",
       policyId,
       reason:
-        "The terms in its minting transaction do not hash to this policy id, so the lock was not enforced by the Unrugged launch policy.",
+        "The terms in its minting transaction do not hash to this policy id, so the lock was not enforced by the Sluice launch policy.",
     };
   }
 
@@ -390,4 +393,150 @@ export async function lockAt(txHash: string, outputIndex: number) {
   const unit = asset ? asset.policyId + asset.assetName : "";
   const remaining = BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
   return { utxo, datum, remaining };
+}
+
+// ------------------------------------------------------------ Token ops
+
+const hexText = (h: string) => {
+  try {
+    const t = Buffer.from(h, "hex").toString("utf8");
+    return /^[\x20-\x7e]+$/.test(t) ? t : h.slice(0, 12);
+  } catch {
+    return h.slice(0, 12);
+  }
+};
+
+/** Native tokens the wallet holds, summed over its UTxOs. */
+export async function holdingsOf(payer: { changeAddress: string; utxos: string[] }): Promise<Holding[]> {
+  const { utxos } = await (await builder()).readPayer(payer);
+  const sums = new Map<string, bigint>();
+  for (const u of utxos) {
+    for (const [unit, quantity] of Object.entries(u.value)) {
+      if (unit === "lovelace" || unit === "") continue;
+      sums.set(unit, (sums.get(unit) ?? 0n) + BigInt(quantity as bigint | string | number));
+    }
+  }
+  return [...sums]
+    .map(([unit, quantity]) => ({
+      unit,
+      policyId: unit.slice(0, 56),
+      name: hexText(unit.slice(56)) || short56(unit),
+      quantity: quantity.toString(),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+const short56 = (u: string) => `${u.slice(0, 6)}…${u.slice(50, 56)}`;
+
+const recordCache = new Map<string, Promise<LockRecord | null>>();
+/** The lock record a transaction published (metadata 7415), if any. */
+function lockRecordOf(txHash: string): Promise<LockRecord | null> {
+  if (!recordCache.has(txHash)) {
+    recordCache.set(
+      txHash,
+      tryGet(`txs/${txHash}/metadata`).then((rows: { label: string; json_metadata: unknown }[] | null) => {
+        const row = rows?.find((r) => String(r.label) === String(LOCK_METADATA_LABEL));
+        return row ? lockRecordFrom(row.json_metadata) : null;
+      }),
+    );
+  }
+  return recordCache.get(txHash)!;
+}
+
+/**
+ * Every lock at the vesting contract that holds a token of `policyId`, from
+ * any locker: launch allocations, token locks, vesting, airdrops. Each is
+ * enforced by the contract whatever its label says; labels come from the
+ * lock transaction's own metadata.
+ */
+export async function locksOfPolicy(policyId: string, launchTx?: string): Promise<LockRow[]> {
+  const c = await chain();
+  const now = await chainNow();
+  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const rows: LockRow[] = [];
+  for (const utxo of utxos) {
+    if (!utxo.output.plutusData) continue;
+    let datum;
+    try {
+      datum = decodeVestingDatum(utxo.output.plutusData);
+    } catch {
+      continue;
+    }
+    const asset = datum.vesting.find((a) => a.policyId === policyId);
+    if (!asset || datum.beneficiary.kind !== "key") continue;
+    const unit = asset.policyId + asset.assetName;
+    const remaining = BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+    const vested = vestedAt(asset.total, datum.startTime, datum.endTime, now);
+    const released = asset.total - remaining;
+    const record = await lockRecordOf(utxo.input.txHash);
+    rows.push({
+      txHash: utxo.input.txHash,
+      outputIndex: utxo.input.outputIndex,
+      unit,
+      ticker: hexText(asset.assetName),
+      kind: utxo.input.txHash === launchTx ? "launch" : (record?.kind ?? "lock"),
+      name: utxo.input.txHash === launchTx ? "Launch allocation" : record?.name || "",
+      beneficiary: datum.beneficiary.hash,
+      locker: datum.locker.hash,
+      total: asset.total.toString(),
+      remaining: remaining.toString(),
+      startTime: datum.startTime,
+      endTime: datum.endTime,
+      recoveryTime: datum.recoveryTime,
+      vested: vested.toString(),
+      claimable: (vested > released ? vested - released : 0n).toString(),
+    });
+  }
+  return rows.sort((a, b) => a.endTime - b.endTime);
+}
+
+/** Circulating supply of a unit, where the indexer knows it. */
+export async function supplyOf(unit: string): Promise<bigint | null> {
+  const info = await tryGet(`assets/${unit}`);
+  return info?.quantity ? BigInt(info.quantity) : null;
+}
+
+/** Whether a transaction is on chain yet. */
+export async function txConfirmed(txHash: string): Promise<boolean> {
+  return (await tryGet(`txs/${txHash}`)) !== null;
+}
+
+/** Tokens with Sluice locks, grouped by policy, newest activity first. */
+export async function lockedTokens(): Promise<
+  { policyId: string; ticker: string; locks: number; recipients: number; remaining: string; nextUnlock: number | null; lastEnd: number }[]
+> {
+  const c = await chain();
+  const now = await chainNow();
+  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const groups = new Map<string, { ticker: string; locks: number; who: Set<string>; remaining: bigint; next: number[]; lastEnd: number }>();
+  for (const utxo of utxos) {
+    if (!utxo.output.plutusData) continue;
+    let datum;
+    try {
+      datum = decodeVestingDatum(utxo.output.plutusData);
+    } catch {
+      continue;
+    }
+    for (const asset of datum.vesting) {
+      if (!asset.policyId) continue;
+      const unit = asset.policyId + asset.assetName;
+      const g = groups.get(asset.policyId) ?? { ticker: hexText(asset.assetName), locks: 0, who: new Set(), remaining: 0n, next: [], lastEnd: 0 };
+      g.locks++;
+      g.who.add(datum.beneficiary.hash);
+      g.remaining += BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+      if (datum.endTime > now) g.next.push(datum.startTime > now ? datum.startTime : datum.endTime);
+      g.lastEnd = Math.max(g.lastEnd, datum.endTime);
+      groups.set(asset.policyId, g);
+    }
+  }
+  return [...groups]
+    .map(([policyId, g]) => ({
+      policyId,
+      ticker: g.ticker,
+      locks: g.locks,
+      recipients: g.who.size,
+      remaining: g.remaining.toString(),
+      nextUnlock: g.next.length ? Math.min(...g.next) : null,
+      lastEnd: g.lastEnd,
+    }))
+    .sort((a, b) => b.lastEnd - a.lastEnd);
 }

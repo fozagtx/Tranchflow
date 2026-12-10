@@ -1,4 +1,4 @@
-/* Unrugged Launch, on the Radiri paper/ink system: cream paper, white sheets,
+/* Sluice, on the Radiri paper/ink system: cream paper, white sheets,
    ink, Geist for text and figures, Instrument Serif for display titles.
    One green for "locked and proven", one red for "rejected / not ours". */
 
@@ -277,3 +277,4 @@ main.shell { flex: 1; }
 .meter { width: 96px; height: 6px; border-radius: 99px; background: var(--unlocked); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 10px; }
 .meter > span { display: block; height: 100%; background: var(--ink); }
 @media (max-width: 880px) { .table th:nth-child(2), .table td:nth-child(2), .table th:nth-child(6), .table td:nth-child(6) { display: none; } }
+textarea.input { height: auto; line-height: 1.5; }

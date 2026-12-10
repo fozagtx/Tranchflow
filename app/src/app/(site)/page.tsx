@@ -115,22 +115,23 @@ export default async function LandingPage() {
       <AuroraHero className="lp-hero" id="top">
         <div className="lp-hero-inner">
           <div className="lp-hero-copy">
-            <p className="lp-eyebrow lp-rise">Token launches on Cardano · ContractsLibrary vesting</p>
+            <p className="lp-eyebrow lp-rise">Token operations on Cardano · preprod</p>
             <h1 className="lp-rise d1">
-              The team&apos;s tokens,
+              Release tokens
               <br />
-              locked at mint.
+              on schedule.
             </h1>
             <p className="lp-sub lp-rise d2">
-              Mint your token and lock the team and advisor allocations in vesting in one transaction. The minting
-              policy refuses the mint if a lock is missing, and every launch gets a public page that proves it.
+              Sluice locks, vests and airdrops Cardano native tokens through IOG&apos;s ContractsLibrary vesting
+              contract. Mint a token with the team allocation locked from its first block, and give every holder a page
+              that proves it.
             </p>
             <div className="lp-actions lp-rise d3">
-              <Link className="lp-btn lp-btn--ink" href="/launch">
-                Launch a token
+              <Link className="lp-btn lp-btn--ink" href="/lock">
+                Open app
               </Link>
               <Link className="lp-btn lp-btn--outline" href="/launches">
-                Browse launches
+                Browse tokens
               </Link>
             </div>
           </div>
@@ -141,12 +142,12 @@ export default async function LandingPage() {
 
       <LaunchTicker launches={launches} />
 
-      <section className="lp-wash" id="how">
+      <section className="lp-wash" id="products">
         <div className="lp-inner lp-reveal">
-          <h2>What one launch transaction does</h2>
+          <h2>Everything a token needs after mint</h2>
           <p className="lp-lead">
-            The mint, the locks and the fee happen together or not at all. After that, the vesting contract decides
-            who can take what, and when.
+            One contract holds the tokens, the schedule lives in its datum, and only the named wallet can claim what
+            has vested. Each product is a different schedule on the same guarantees.
           </p>
 
           <div className="lp-bento">
@@ -158,99 +159,95 @@ export default async function LandingPage() {
                   <path className="lp-flow-line" d="M200 150 C 150 150 120 200 55 226" />
                   <path className="lp-flow-line" d="M200 150 C 250 150 280 200 345 226" />
                   <path className="lp-flow-hot" d="M200 150 C 150 150 120 100 55 74" />
-                  <path className="lp-flow-hot" d="M200 150 C 250 150 280 100 345 74" />
+                  <path className="lp-flow-hot" d="M200 150 C 250 150 280 200 345 226" />
                 </svg>
-
                 <div className="lp-hub">
                   <span className="orb">
                     <Mark size={30} />
                   </span>
-                  <em>launch_token</em>
+                  <em>Vesting contract</em>
                 </div>
-
                 <div className="lp-node" style={{ left: "4%", top: "12%" }}>
                   <span className="orb">TEAM</span>
-                  <em>vesting lock</em>
+                  <em>cliff + linear</em>
                 </div>
                 <div className="lp-node" style={{ right: "4%", top: "12%" }}>
-                  <span className="orb">ADV</span>
-                  <em>vesting lock</em>
+                  <span className="orb">LP</span>
+                  <em>date lock</em>
                 </div>
                 <div className="lp-node" style={{ left: "4%", bottom: "12%" }}>
-                  <span className="orb">FEE</span>
-                  <em>from Settings</em>
+                  <span className="orb">SEED</span>
+                  <em>investor tranche</em>
                 </div>
                 <div className="lp-node" style={{ right: "4%", bottom: "12%" }}>
-                  <span className="orb">FREE</span>
-                  <em>to creator</em>
+                  <span className="orb">DROP</span>
+                  <em>airdrop claims</em>
                 </div>
               </div>
             </div>
 
+            <Link href="/launch" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Token mint</div>
+              <p className="small">Mint a token with team and advisor allocations locked in the same transaction.</p>
+            </Link>
+            <Link href="/lock" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Token locks</div>
+              <p className="small">Lock a dev wallet, treasury or LP tokens until a date. Nothing moves before it.</p>
+            </Link>
+            <Link href="/vesting" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Vesting</div>
+              <p className="small">Cliff then linear release for a team or investors, up to 30 recipients per transaction.</p>
+            </Link>
+            <Link href="/airdrop" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Airdrops</div>
+              <p className="small">Paste a list of wallets. Instant or vested claims, sent in batches.</p>
+            </Link>
+            <Link href="/launches" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Token dashboard</div>
+              <p className="small">Every lock on a token, from anyone, with a proof link for each one.</p>
+            </Link>
+            <Link href="/claim" className="lp-cell" style={{ textDecoration: "none" }}>
+              <div className="big">Claim portal</div>
+              <p className="small">Recipients see everything locked for them and claim what has vested.</p>
+            </Link>
             <div className="lp-cell">
-              <div className="big">Locked at mint</div>
-              <p className="small">Every allocation goes to the vesting contract in the minting transaction itself.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">One-shot</div>
-              <p className="small">The policy spends one seed UTxO. No one can ever mint more.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Terms in the id</div>
-              <p className="small">The policy id is a hash of the vesting terms, so they cannot be swapped later.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Early exits fail</div>
-              <p className="small">Withdrawing before the schedule allows is rejected by the vesting contract.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Fee on chain</div>
-              <p className="small">The launch fee is read from a ContractsLibrary Settings datum, not hardcoded.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Fakes show red</div>
-              <p className="small">Tokens not launched here are flagged as such on their trust page.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Verified badge</div>
-              <p className="small">Earned at 50% or more of supply locked for at least 180 days.</p>
+              <div className="big">No early exits</div>
+              <p className="small">The contract rejects any claim beyond the vested amount, from anyone.</p>
             </div>
             <div className="lp-cell">
               <div className="big">Your keys</div>
-              <p className="small">Every launch and claim is signed in your own wallet. The server never holds a key.</p>
+              <p className="small">Every transaction is built for your wallet to sign. Sluice never holds a key.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="lp-inner lp-reveal" id="flow">
-        <h2>From launch to claim</h2>
-        <p className="lp-lead">
-          Three steps, each one enforced by a contract on Cardano rather than by anyone&apos;s word.
-        </p>
+      <section className="lp-inner lp-reveal" id="how">
+        <h2>How a lock works</h2>
+        <p className="lp-lead">Three steps, enforced on Cardano rather than by anyone&apos;s word.</p>
         <div className="lp-feats">
           <div className="lp-feat">
             <span className="step">01</span>
-            <h3>Set the split</h3>
+            <h3>Pick a token and a schedule</h3>
             <p>
-              Pick the supply and up to four allocations, each with a beneficiary, a cliff and a vesting period. The
-              wizard shows what stays locked and what is free.
+              Any native token in your wallet. Choose an unlock date, or a cliff and a vesting period, and who can
+              claim.
             </p>
           </div>
           <div className="lp-feat">
             <span className="step">02</span>
-            <h3>Mint and lock in one signature</h3>
+            <h3>Sign one transaction</h3>
             <p>
-              One transaction mints the supply, locks every allocation and pays the launch fee. If any lock is missing,
-              the chain rejects the whole thing.
+              The tokens move into IOG&apos;s ContractsLibrary vesting contract with the schedule in its datum. From then
+              on the contract alone decides what moves.
             </p>
           </div>
           <div className="lp-feat">
             <span className="step">03</span>
-            <h3>Claim as it vests</h3>
+            <h3>Share the proof</h3>
             <p>
-              Beneficiaries claim only what has vested. The trust page shows buyers what is locked, what was claimed
-              and what unlocks next.
+              The token&apos;s dashboard lists every lock with its recipient, schedule and what is claimable, each with
+              its own link and transaction.
             </p>
           </div>
         </div>
@@ -259,54 +256,61 @@ export default async function LandingPage() {
       <section className="lp-inner lp-faq lp-reveal" id="faq">
         <h2>FAQs</h2>
         <div className="lp-faq-item">
-          <strong>What stops the team from selling early?</strong>
+          <strong>What is Sluice?</strong>
           <span>
-            Their tokens never reach their wallet. The minting policy only mints if each allocation goes to the
-            ContractsLibrary vesting contract, which releases tokens on the schedule in its datum and rejects anything
-            earlier.
+            Token operations for Cardano: minting with locked allocations, token locks, vesting and airdrops, all held
+            by IOG&apos;s ContractsLibrary vesting contract, with a public dashboard for every token.
           </span>
         </div>
         <div className="lp-faq-item">
-          <strong>How do I know a token was launched here?</strong>
+          <strong>Who can cancel a lock?</strong>
           <span>
-            Its trust page takes the terms published in the launch transaction, rebuilds the minting policy from them
-            and checks that it hashes to the token&apos;s policy id. If it does not, the page says so in red.
+            Nobody, before the schedule allows. Only the named recipient can claim, and only what has vested. A year
+            after a schedule ends, the wallet that created the lock can recover what was never claimed. Each lock shows
+            that date.
           </span>
         </div>
         <div className="lp-faq-item">
-          <strong>Can anything get the locked tokens back?</strong>
+          <strong>What does it cost?</strong>
           <span>
-            Yes, one thing, and the trust page states it: after a recovery date (by default a year after vesting ends)
-            the launch creator can reclaim what a beneficiary never claimed.
+            Locks, vesting and airdrops cost only the network fee, plus 2 ADA held in each lock and returned on its
+            final claim. Minting a token pays a launch fee set on chain in a ContractsLibrary Settings datum.
           </span>
         </div>
         <div className="lp-faq-item">
-          <strong>Is this live on mainnet?</strong>
-          <span>No. It runs on the Cardano preprod test network with test ADA.</span>
+          <strong>How do buyers check a lock?</strong>
+          <span>
+            Open the token&apos;s dashboard by policy id. Every figure is read from the chain, and every lock links to
+            the transaction that created it.
+          </span>
+        </div>
+        <div className="lp-faq-item">
+          <strong>Is it on mainnet?</strong>
+          <span>Not yet. Sluice runs on the Cardano preprod test network.</span>
         </div>
       </section>
 
       <section className="lp-inner lp-reveal" style={{ paddingTop: 0 }}>
         <div className="lp-band">
           <div>
-            <h2>Launch with the lock already on.</h2>
-            <p>One signature mints your token, locks the team allocation and gives holders a page they can check.</p>
+            <h2>Put your tokens behind a sluice.</h2>
+            <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
           </div>
           <div className="lp-actions">
-            <Link className="lp-btn lp-btn--ink" href="/launch">
-              Launch a token
+            <Link className="lp-btn lp-btn--ink" href="/lock">
+              Open app
             </Link>
             <Link className="lp-btn lp-btn--outline" href="/launches">
-              Browse launches
+              Browse tokens
             </Link>
           </div>
         </div>
       </section>
 
       <footer className="lp-foot">
-        <span>Unrugged Launch · token launches with vesting enforced at mint · Cardano preprod</span>
+        <span>Sluice · token locks, vesting and airdrops for Cardano · preprod</span>
         <span>
-          <Link href="/launches">Launches</Link> · <Link href="/claim">Claim</Link> ·{" "}
+          <Link href="/launches">Tokens</Link> · <Link href="/claim">Claim</Link> ·{" "}
           <a href="https://github.com/fozagtx/Unrugged-launch" target="_blank" rel="noreferrer">
             GitHub
           </a>

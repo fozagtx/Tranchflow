@@ -1,4 +1,4 @@
-// `just deploy`: put Unrugged Launch on preprod and record where it lives.
+// `just deploy`: put Sluice on preprod and record where it lives.
 //
 //   1. Launch the Settings instance with a 100 ADA launch fee, unless
 //      settings.preprod.json already names one.

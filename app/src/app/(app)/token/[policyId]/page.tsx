@@ -3,14 +3,15 @@ import Link from "next/link";
 import { SupplyBar } from "@/components/SupplyBar";
 import { VestingChart } from "@/components/VestingChart";
 import { amount, date, duration, explorer, percent, short } from "@/lib/format";
-import { badgeThresholds, readLaunch } from "@/lib/server";
-import type { AllocationView, LaunchView } from "@/lib/types";
+import { badgeThresholds, chainNow, locksOfPolicy, readLaunch } from "@/lib/server";
+import { LocksTable } from "@/components/LocksTable";
+import type { AllocationView, LaunchView, LockRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ policyId: string }> }) {
   const { policyId } = await params;
-  return { title: `Lock check ${short(policyId, 6)} · Unrugged Launch` };
+  return { title: `Token ${short(policyId, 6)} · Sluice` };
 }
 
 export default async function TrustPage({
@@ -37,6 +38,16 @@ export default async function TrustPage({
     );
   }
 
+  const pid = policyId.toLowerCase();
+  const [locks, now] = await Promise.all([
+    locksOfPolicy(pid, result.status === "verified" ? result.launchTx : undefined).catch(() => [] as LockRow[]),
+    chainNow(),
+  ]);
+
+  if (result.status !== "verified" && locks.length > 0) {
+    return <LockedToken policyId={pid} locks={locks} now={now} />;
+  }
+
   if (result.status === "not-found") {
     return (
       <div style={{ marginTop: 40 }}>
@@ -60,9 +71,12 @@ export default async function TrustPage({
         <div className="verdict bad">
           <span className="verdict-icon">✗</span>
           <div>
-            <h1>Not launched with Unrugged: no lock was enforced at mint</h1>
+            <h1>No locks on this token</h1>
             <p>{result.reason}</p>
-            <p>Nothing on this page applies to this token. Treat any claim of a locked team allocation as unverified.</p>
+            <p>
+              It was not minted with Sluice, and nothing of it sits in a Sluice lock. Treat any claim of a locked team
+              allocation as unverified.
+            </p>
             <p className="mono small" style={{ marginTop: 8 }}>{policyId}</p>
           </div>
         </div>
@@ -70,7 +84,67 @@ export default async function TrustPage({
     );
   }
 
-  return <Verified view={result} />;
+  return (
+    <>
+      <Verified view={result} />
+      <h2 className="section-title">Every lock on this token</h2>
+      <LocksTable locks={locks} now={now} />
+    </>
+  );
+}
+
+/** A token not minted here that still has tokens in Sluice locks. */
+function LockedToken({ policyId, locks, now }: { policyId: string; locks: LockRow[]; now: number }) {
+  const sum = (f: (l: LockRow) => string) => locks.reduce((s, l) => s + BigInt(f(l)), 0n);
+  const remaining = sum((l) => l.remaining);
+  const claimable = sum((l) => l.claimable);
+  const upcoming = locks.filter((l) => l.endTime > now).map((l) => (l.startTime > now ? l.startTime : l.endTime));
+  const lastEnd = Math.max(...locks.map((l) => l.endTime));
+  const ticker = locks[0]!.ticker;
+  return (
+    <div style={{ marginTop: 40 }}>
+      <div className="verdict ok">
+        <span className="verdict-icon">✓</span>
+        <div>
+          <h1>
+            {amount(remaining)} ${ticker} locked in {locks.length} lock{locks.length === 1 ? "" : "s"}
+          </h1>
+          <p>
+            Held by IOG&apos;s ContractsLibrary vesting contract, which releases them only on the schedules below.
+            Locks run until {date(lastEnd)}.
+          </p>
+        </div>
+      </div>
+      <div className="stats">
+        <div className="stat">
+          <div className="label">Still locked</div>
+          <div className="value">{amount(remaining)}</div>
+          <div className="sub">${ticker}</div>
+        </div>
+        <div className="stat">
+          <div className="label">Locks</div>
+          <div className="value">{locks.length}</div>
+          <div className="sub">{new Set(locks.map((l) => l.beneficiary)).size} recipients</div>
+        </div>
+        <div className="stat">
+          <div className="label">Claimable now</div>
+          <div className="value">{amount(claimable)}</div>
+          <div className="sub">by their recipients</div>
+        </div>
+        <div className="stat">
+          <div className="label">Next unlock</div>
+          <div className="value" style={{ fontSize: 18 }}>{upcoming.length ? date(Math.min(...upcoming)).split(",")[0] : "–"}</div>
+          <div className="sub">{upcoming.length ? date(Math.min(...upcoming)).split(", ")[1] : "all unlocked"}</div>
+        </div>
+      </div>
+      <h2 className="section-title">Every lock on this token</h2>
+      <LocksTable locks={locks} now={now} />
+      <p className="small muted" style={{ marginTop: 14 }}>
+        This token was not minted with Sluice, so its total supply and any unlocked team tokens are not shown here.
+        Policy <span className="mono">{policyId}</span>.
+      </p>
+    </div>
+  );
 }
 
 function Verified({ view }: { view: LaunchView }) {

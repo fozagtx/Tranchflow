@@ -1,16 +1,18 @@
 import Link from "next/link";
 
 import { Catalog } from "@/components/Catalog";
-import { catalog } from "@/lib/server";
+import { catalog, lockedTokens } from "@/lib/server";
+import { amount, date, short } from "@/lib/format";
 import type { LaunchView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   let launches: LaunchView[] = [];
+  let locked: Awaited<ReturnType<typeof lockedTokens>> = [];
   let error: string | null = null;
   try {
-    launches = await catalog();
+    [launches, locked] = await Promise.all([catalog(), lockedTokens()]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -26,15 +28,15 @@ export default async function Home() {
     <>
       <header className="page-head catalog-head">
         <div>
-          <p className="eyebrow">Launch catalog</p>
-          <h1>Token launches</h1>
+          <p className="eyebrow">Token dashboard</p>
+          <h1>Tokens</h1>
           <p>
-            Every token here was minted with its team and advisor allocations locked in vesting, in the same
-            transaction. Open one to see its schedule, what has been claimed and who can claim next.
+            Every token with tokens held by Sluice: minted here with locked allocations, or locked, vested and airdropped
+            afterwards. Open one to see each lock, its schedule and what can be claimed.
           </p>
         </div>
         <Link href="/launch" className="btn">
-          Launch a token
+          Mint a token
         </Link>
       </header>
 
@@ -62,7 +64,51 @@ export default async function Home() {
       </div>
 
       {error && <p className="error">{error}</p>}
+      <h2 className="section-title">Minted with Sluice</h2>
       <Catalog launches={launches} linkTx={!!process.env.INDEXER_URL} />
+
+      <h2 className="section-title">All locked tokens</h2>
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        {locked.length === 0 ? (
+          <p className="muted" style={{ padding: "24px", margin: 0 }}>Nothing is locked yet.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Still locked</th>
+                <th>Locks</th>
+                <th>Recipients</th>
+                <th>Next unlock</th>
+              </tr>
+            </thead>
+            <tbody>
+              {locked.map((t) => {
+                const launch = launches.find((l) => l.policyId === t.policyId);
+                const href = `/token/${t.policyId}${launch && process.env.INDEXER_URL ? `?tx=${launch.launchTx}` : ""}`;
+                return (
+                  <tr key={t.policyId}>
+                    <td>
+                      <Link href={href} className="token-cell">
+                        <span className="avatar">{t.ticker.slice(0, 2)}</span>
+                        <span>
+                          <b>${t.ticker}</b>
+                          {launch && <span className="badge" style={{ marginLeft: 8 }}>Minted here</span>}
+                          <span className="sub mono">{short(t.policyId, 6)}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="mono">{amount(t.remaining)}</td>
+                    <td className="mono">{t.locks}</td>
+                    <td className="mono">{t.recipients}</td>
+                    <td className="mono small">{t.nextUnlock ? date(t.nextUnlock) : "All unlocked"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
     </>
   );
 }

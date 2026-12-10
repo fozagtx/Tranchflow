@@ -9,8 +9,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <header className="top">
         <div className="shell">
-          <Link href="/" className="brand" aria-label="Unrugged Launch home">
-            <Mark size={22} /> Unrugged
+          <Link href="/" className="brand" aria-label="Sluice home">
+            <Mark size={22} /> Sluice
           </Link>
           <Nav />
           <span className="net">preprod</span>
