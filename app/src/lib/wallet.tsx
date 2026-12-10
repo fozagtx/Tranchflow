@@ -5,6 +5,8 @@
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
+import { WalletModal } from "@/components/WalletModal";
+
 type Cip30Api = {
   getNetworkId(): Promise<number>;
   getChangeAddress(): Promise<string>;
@@ -35,6 +37,8 @@ type WalletState = {
   error: string | null;
   connect(key: string): Promise<void>;
   disconnect(): void;
+  /** Open the wallet picker. */
+  openPicker(): void;
   /** The wallet as the API routes take it. */
   payer(): Promise<{ changeAddress: string; utxos: string[] }>;
   /** Sign a server-built transaction and submit it; returns the tx hash. */
@@ -59,12 +63,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallets, setWallets] = useState<WalletInfo[]>([]);
   const [connected, setConnected] = useState<Connected | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
 
   useEffect(() => {
     const scan = () => {
       const found = Object.entries(injected())
         .filter(([, w]) => w && typeof w.enable === "function" && typeof w.name === "string")
-        .map(([key, w]) => ({ key, name: w.name, icon: w.icon }));
+        .map(([key, w]) => ({ key, name: w.name, icon: w.icon }))
+        .filter((w, i, all) => all.findIndex((x) => x.name.toLowerCase() === w.name.toLowerCase()) === i);
       setWallets(found);
     };
     scan();
@@ -85,6 +91,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const changeAddress = await api.getChangeAddress();
       setConnected({ key, name: wallet.name, api, changeAddress, keyHash: keyHashOf(changeAddress) });
       localStorage.setItem(STORAGE_KEY, key);
+      setPicker(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String((e as { info?: string })?.info ?? e));
     }
@@ -124,8 +131,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <WalletContext.Provider value={{ wallets, connected, error, connect, disconnect, payer, signAndSubmit }}>
+    <WalletContext.Provider
+      value={{ wallets, connected, error, connect, disconnect, openPicker: () => setPicker(true), payer, signAndSubmit }}
+    >
       {children}
+      <WalletModal open={picker} onClose={() => setPicker(false)} wallets={wallets} connect={connect} error={error} />
     </WalletContext.Provider>
   );
 }

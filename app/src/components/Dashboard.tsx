@@ -97,7 +97,7 @@ function LockList({ rows, now, mode }: { rows: LockRow[]; now: number; mode: "in
 }
 
 export function Dashboard() {
-  const { connected, wallets, connect } = useWallet();
+  const { connected, openPicker } = useWallet();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,19 +130,9 @@ export function Dashboard() {
               Connect a Cardano wallet set to preprod to see what is locked for you, what you have locked for others,
               and what you can claim now.
             </p>
-            {wallets.length === 0 ? (
-              <p className="note" style={{ maxWidth: 460 }}>
-                No Cardano wallet found in this browser. Install Lace or Eternl and switch it to preprod.
-              </p>
-            ) : (
-              <div className="actions">
-                {wallets.map((w) => (
-                  <button key={w.key} className="btn" onClick={() => void connect(w.key)}>
-                    Connect {w.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <button className="btn" onClick={openPicker}>
+              Connect wallet
+            </button>
           </div>
           <div className="dash-mark" aria-hidden>
             <Mark size={120} />
