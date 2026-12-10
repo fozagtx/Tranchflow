@@ -1,1 +1,10 @@
-{}
+{
+  "preprod": {
+    "seedUtxo": {
+      "txHash": "1f493b789e344309203bc4db1708ae142f50a72b65118d9faaded7e7b0f4338e",
+      "outputIndex": 0
+    },
+    "authKeyHash": "71c87e2129f02d2869c34c3901712b2dceb5fbea8f737776e05e63e1",
+    "applyDelay": 0
+  }
+}

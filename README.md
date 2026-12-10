@@ -20,7 +20,14 @@ Most rugs need no exploit: the team holds a large unlocked allocation and sells 
 ## Deployed on preprod
 
 <!-- DEPLOYMENTS:START -->
-Filled in by `just deploy`.
+| What | Id | Address |
+| --- | --- | --- |
+| Settings (contracts-library, typed) | policy `4817e358738348976c2820c070827d6de535f580023368b745d55acb` | [`addr_test1wpyp0c6cwwp539mv9qsvquyz04k72d04sqprx69hgh244jcrny6g0`](https://preprod.cexplorer.io/address/addr_test1wpyp0c6cwwp539mv9qsvquyz04k72d04sqprx69hgh244jcrny6g0) |
+| Linear vesting (contracts-library) | script hash `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cexplorer.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
+| `launch_token`: $STEADY, long schedule (badge) | policy [`8dec00869bb309abe64c62726977a47f9a8d61216134d405ce545ef8`](https://preprod.cexplorer.io/policy/8dec00869bb309abe64c62726977a47f9a8d61216134d405ce545ef8) | launch tx [`070e6f76ef741ecd…`](https://preprod.cexplorer.io/tx/070e6f76ef741ecd30cf7c35b1b2cf8ff2fb85906422ead584a6cb0e3ab22492) |
+| `launch_token`: $QUICK, short schedule (claim demo) | policy [`4daed914ac8c5f4d7dc37b8aa7416dde2e01d70d1dfe1c5eef1b4c08`](https://preprod.cexplorer.io/policy/4daed914ac8c5f4d7dc37b8aa7416dde2e01d70d1dfe1c5eef1b4c08) | launch tx [`78acaa0620e6fefc…`](https://preprod.cexplorer.io/tx/78acaa0620e6fefc1ad9c072a83549fc7b9470917fd30bd24fbcd6c2750977f2) |
+
+Deployed 2026-12-10T15:32:01.679Z on preprod.
 <!-- DEPLOYMENTS:END -->
 
 ## Run it
