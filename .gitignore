@@ -31,3 +31,6 @@ devnet/yaci-cli.history
 
 # Local devnet Settings deployment (preprod one is committed)
 off-chain/settings.preview.json
+
+# Planning doc, kept local
+Unrugged Launch PRD.pdf
