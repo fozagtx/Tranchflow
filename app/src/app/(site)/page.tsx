@@ -509,7 +509,7 @@ export default async function LandingPage() {
         <span>Tranchflow · token locks, vesting and airdrops for Cardano · preprod</span>
         <span>
           <Link href="/launches">Tokens</Link> · <Link href="/claim">Claim</Link> ·{" "}
-          <a href="https://github.com/fozagtx/Unrugged-launch" target="_blank" rel="noreferrer">
+          <a href="https://github.com/fozagtx/Tranchflow" target="_blank" rel="noreferrer">
             GitHub
           </a>
         </span>
