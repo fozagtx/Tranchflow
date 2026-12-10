@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Mark } from "@/components/Mark";
+import { OpenAppButton } from "@/components/OpenAppButton";
 
 const LINKS = [
   { label: "Products", href: "/#products" },
@@ -52,9 +53,7 @@ export function NotchNavbar() {
                   ))}
                 </nav>
               </div>
-              <Link href="/dashboard" className="nn-cta">
-                Open app
-              </Link>
+              <OpenAppButton className="nn-cta" />
               <button className="nn-burger" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
                 {open ? "✕" : "☰"}
               </button>
@@ -78,9 +77,7 @@ export function NotchNavbar() {
               {l.label}
             </Link>
           ))}
-          <Link href="/dashboard" className="nn-cta" onClick={() => setOpen(false)}>
-            Open app
-          </Link>
+          <OpenAppButton className="nn-cta" onClick={() => setOpen(false)} />
         </nav>
       )}
     </>

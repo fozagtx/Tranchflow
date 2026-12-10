@@ -122,7 +122,6 @@ export function Dashboard() {
       <div style={{ paddingTop: 36 }}>
         <div className="card dash-hero rise">
           <div>
-            <p className="eyebrow">Dashboard</p>
             <h1 className="dash-title">
               Your tokens, <span className="fade">released on schedule.</span>
             </h1>
@@ -130,7 +129,7 @@ export function Dashboard() {
               Connect a Cardano wallet set to preprod to see what is locked for you, what you have locked for others,
               and what you can claim now.
             </p>
-            <button className="btn" onClick={openPicker}>
+            <button className="btn" onClick={() => openPicker()}>
               Connect wallet
             </button>
           </div>

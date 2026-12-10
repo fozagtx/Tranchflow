@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AuroraHero } from "@/components/AuroraHero";
 import { Mark } from "@/components/Mark";
 import { NotchNavbar } from "@/components/NotchNavbar";
+import { OpenAppButton } from "@/components/OpenAppButton";
 import { RevealObserver } from "@/components/Reveal";
 import { amount, date, short } from "@/lib/format";
 import { catalog, lockedTokens } from "@/lib/server";
@@ -244,9 +245,7 @@ export default async function LandingPage() {
             it.
           </p>
           <div className="lp-actions lp-rise d3">
-            <Link className="lp-btn lp-btn--ink" href="/dashboard">
-              Open app
-            </Link>
+            <OpenAppButton className="lp-btn lp-btn--ink" />
             <Link className="lp-btn lp-btn--outline" href="#how">
               How it works
             </Link>
@@ -494,9 +493,7 @@ export default async function LandingPage() {
               <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
             </div>
             <div className="lp-actions">
-              <Link className="lp-btn lp-btn--ink" href="/dashboard">
-                Open app
-              </Link>
+              <OpenAppButton className="lp-btn lp-btn--ink" />
               <Link className="lp-btn lp-btn--outline" href="/launches">
                 Browse tokens
               </Link>

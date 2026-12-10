@@ -31,7 +31,7 @@ export function WalletButton() {
     );
   }
   return (
-    <button className="btn sm" onClick={openPicker}>
+    <button className="btn sm" onClick={() => openPicker()}>
       Connect wallet
     </button>
   );

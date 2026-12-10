@@ -3,8 +3,9 @@
 // A CIP-30 wallet connection with no Cardano library in the browser: the
 // server builds every transaction, the wallet only reports its UTxOs and signs.
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
+import { GuideModal } from "@/components/GuideModal";
 import { WalletModal } from "@/components/WalletModal";
 
 type Cip30Api = {
@@ -37,8 +38,10 @@ type WalletState = {
   error: string | null;
   connect(key: string): Promise<void>;
   disconnect(): void;
-  /** Open the wallet picker. */
-  openPicker(): void;
+  /** Open the wallet picker; `then` runs once a wallet connects. */
+  openPicker(then?: () => void): void;
+  /** Open the how-it-works guide. */
+  openGuide(): void;
   /** The wallet as the API routes take it. */
   payer(): Promise<{ changeAddress: string; utxos: string[] }>;
   /** Sign a server-built transaction and submit it; returns the tx hash. */
@@ -58,12 +61,15 @@ export function keyHashOf(addressHex: string): string | null {
 }
 
 const STORAGE_KEY = "tranchflow.wallet";
+const GUIDE_KEY = "tranchflow.guided";
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallets, setWallets] = useState<WalletInfo[]>([]);
   const [connected, setConnected] = useState<Connected | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const afterConnect = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const scan = () => {
@@ -92,6 +98,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setConnected({ key, name: wallet.name, api, changeAddress, keyHash: keyHashOf(changeAddress) });
       localStorage.setItem(STORAGE_KEY, key);
       setPicker(false);
+      const then = afterConnect.current;
+      afterConnect.current = null;
+      if (then) {
+        then();
+        // First connection from "Open app": walk the user through the flow once.
+        if (!localStorage.getItem(GUIDE_KEY)) {
+          localStorage.setItem(GUIDE_KEY, "1");
+          setGuide(true);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String((e as { info?: string })?.info ?? e));
     }
@@ -132,10 +148,33 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   return (
     <WalletContext.Provider
-      value={{ wallets, connected, error, connect, disconnect, openPicker: () => setPicker(true), payer, signAndSubmit }}
+      value={{
+        wallets,
+        connected,
+        error,
+        connect,
+        disconnect,
+        openPicker: (then) => {
+          afterConnect.current = then ?? null;
+          setPicker(true);
+        },
+        openGuide: () => setGuide(true),
+        payer,
+        signAndSubmit,
+      }}
     >
       {children}
-      <WalletModal open={picker} onClose={() => setPicker(false)} wallets={wallets} connect={connect} error={error} />
+      <WalletModal
+        open={picker}
+        onClose={() => {
+          afterConnect.current = null;
+          setPicker(false);
+        }}
+        wallets={wallets}
+        connect={connect}
+        error={error}
+      />
+      <GuideModal open={guide} onClose={() => setGuide(false)} />
     </WalletContext.Provider>
   );
 }
