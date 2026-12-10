@@ -34,31 +34,35 @@ describe("ProtocolSettings off-chain", () => {
     );
   });
 
-  it.each([true, false])("round-trips pause_protocol = %s through the datum", (paused) => {
+  const FEE = { launchFee: 100_000_000n, feeKeyHash: "ab".repeat(28) };
+  const NEXT = { launchFee: 50_000_000n, feeKeyHash: "cd".repeat(28) };
+
+  it("round-trips the launch fee and a pending change through the datum", () => {
     const cbor = serializeData(
       settingsDatumToData({
-        current: protocolSettingsData(paused),
-        next: protocolSettingsData(!paused),
+        current: protocolSettingsData(FEE),
+        next: protocolSettingsData(NEXT),
         nextApply: 1_700_000_000_000,
       }),
       "Mesh",
     );
     expect(decodeSettings(cbor).state).toEqual({
-      paused,
-      pending: { paused: !paused, applyAfter: 1_700_000_000_000 },
+      fee: FEE,
+      pending: { fee: NEXT, applyAfter: 1_700_000_000_000 },
     });
   });
 
   it("decodes a datum with no pending proposal", () => {
     const cbor = serializeData(
-      settingsDatumToData({
-        current: protocolSettingsData(false),
-        next: null,
-        nextApply: null,
-      }),
+      settingsDatumToData({ current: protocolSettingsData(FEE), next: null, nextApply: null }),
       "Mesh",
     );
-    expect(decodeSettings(cbor).state).toEqual({ paused: false, pending: null });
+    expect(decodeSettings(cbor).state).toEqual({ fee: FEE, pending: null });
+  });
+
+  it("refuses a negative fee or a malformed key hash", () => {
+    expect(() => protocolSettingsData({ ...FEE, launchFee: -1n })).toThrow(/negative/);
+    expect(() => protocolSettingsData({ ...FEE, feeKeyHash: "zz" })).toThrow(/key hash/);
   });
 
   it("rejects a value that is not a ProtocolSettings record", () => {
