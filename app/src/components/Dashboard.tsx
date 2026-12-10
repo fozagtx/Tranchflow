@@ -123,7 +123,9 @@ export function Dashboard() {
         <div className="card dash-hero rise">
           <div>
             <p className="eyebrow">Dashboard</p>
-            <h1 className="dash-title">Your tokens, released on schedule.</h1>
+            <h1 className="dash-title">
+              Your tokens, <span className="fade">released on schedule.</span>
+            </h1>
             <p className="muted" style={{ maxWidth: 460, margin: "12px 0 24px" }}>
               Connect a Cardano wallet set to preprod to see what is locked for you, what you have locked for others,
               and what you can claim now.
@@ -166,7 +168,15 @@ export function Dashboard() {
         <div style={{ minWidth: 0 }}>
           <p className="eyebrow">Claimable now</p>
           <div className="dash-big">
-            {claimable.length === 0 ? "Nothing yet" : `${claimable.length} lock${claimable.length === 1 ? "" : "s"}`}
+            {claimable.length === 0 ? (
+              <>
+                Nothing <span className="fade">yet</span>
+              </>
+            ) : (
+              <>
+                {claimable.length} <span className="fade">lock{claimable.length === 1 ? "" : "s"} ready</span>
+              </>
+            )}
           </div>
           <p className="mono small muted" style={{ margin: "6px 0 22px", overflowWrap: "anywhere" }}>
             {connected.name} · {short(connected.keyHash ?? connected.changeAddress, 8)}

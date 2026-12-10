@@ -317,3 +317,24 @@ textarea.input { height: auto; line-height: 1.5; }
   .dash-metrics, .dash-actions { grid-template-columns: 1fr 1fr; }
   .dash-mark { display: none; }
 }
+
+/* Merged system in the app: Roster frame cells, two-tone serif heads */
+.fade { color: rgba(25, 25, 25, 0.36); }
+.dash-metrics { gap: 0; border: 1px solid var(--hair-soft); border-radius: 14px; overflow: hidden; background: var(--card); }
+.dash-metrics > div { padding: 14px 16px; border-left: 1px solid var(--hair-soft); }
+.dash-metrics > div:first-child { border-left: 0; }
+.dash-metrics span { font-family: var(--mono, ui-monospace); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+.dash-metrics b { display: block; margin-top: 6px; }
+.dash-big { font-family: var(--display); font-weight: 400; }
+.dash-actions { gap: 0; border: 1px solid var(--hair-soft); border-radius: var(--radius); overflow: hidden; background: var(--canvas); }
+.dash-action { border: 0; border-left: 1px solid var(--hair-soft); border-radius: 0; box-shadow: none; }
+.dash-action:first-child { border-left: 0; }
+.dash-action:hover { transform: none; box-shadow: none; background: var(--wash); }
+.dash-tag { background: transparent; color: var(--ink-3); padding: 0; letter-spacing: 0.12em; }
+.dash-head h2 { font-family: var(--display); font-weight: 400; font-size: 26px; letter-spacing: -0.02em; }
+.page-head h1 { letter-spacing: -0.03em; }
+@media (max-width: 880px) {
+  .dash-metrics > div:nth-child(3) { border-left: 0; }
+  .dash-metrics > div:nth-child(n + 3), .dash-action:nth-child(n + 3) { border-top: 1px solid var(--hair-soft); }
+  .dash-action:nth-child(3) { border-left: 0; }
+}

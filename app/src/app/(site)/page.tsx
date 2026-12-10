@@ -5,107 +5,214 @@ import { Mark } from "@/components/Mark";
 import { NotchNavbar } from "@/components/NotchNavbar";
 import { RevealObserver } from "@/components/Reveal";
 import { amount, date, short } from "@/lib/format";
-import { catalog } from "@/lib/server";
+import { catalog, lockedTokens } from "@/lib/server";
 import type { LaunchView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const bps = (part: string, whole: string) => (BigInt(whole) === 0n ? 0 : Number((BigInt(part) * 10000n) / BigInt(whole)));
-const pct = (b: number) => `${(b / 100).toFixed(b % 100 ? 1 : 0)}%`;
+type Locked = Awaited<ReturnType<typeof lockedTokens>>[number];
 
-function trustHref(l: LaunchView) {
-  return `/token/${l.policyId}${process.env.INDEXER_URL ? `?tx=${l.launchTx}` : ""}`;
+const BUILT_ON = ["Cardano", "Plutus V3", "Aiken", "IOG ContractsLibrary", "MeshJS", "Blockfrost", "CIP-30 wallets", "Yaci DevKit"];
+
+function Check({ children }: { children: React.ReactNode }) {
+  return (
+    <li>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+        <path d="M3 8.5l3 3 7-7" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {children}
+    </li>
+  );
 }
 
-function HeroSheet({ launch }: { launch: LaunchView | undefined }) {
-  if (!launch) {
-    return (
-      <div className="lp-sheet">
-        <div className="lp-sheet-head">
-          <span className="lp-sheet-pair">Latest launch</span>
-          <span className="lp-pill">waiting</span>
-        </div>
-        <p className="lp-sub" style={{ margin: "18px 0 6px", fontSize: 14 }}>
-          No launch on this network yet. The first one appears here, read straight from the chain.
-        </p>
-      </div>
-    );
-  }
-  const free = BigInt(launch.supply) - BigInt(launch.totals.committed);
+/** Two-tone headline: the tail fades to grey, as on Roster. */
+function Split({ lead, tail }: { lead: string; tail: string }) {
   return (
-    <div className="lp-sheet">
-      <div className="lp-sheet-head">
-        <span className="lp-sheet-pair">
-          <Link href={trustHref(launch)}>${launch.ticker}</Link> · {amount(launch.supply)} supply
+    <>
+      {lead} <span className="lp-fade">{tail}</span>
+    </>
+  );
+}
+
+function RosterTable({ tokens, launches }: { tokens: Locked[]; launches: LaunchView[] }) {
+  return (
+    <div className="lp-board">
+      <div className="lp-board-head">
+        <span>
+          <span className="lp-ticker-dot" aria-hidden /> Live from the vesting contract
         </span>
-        <span className="lp-pill lp-pill--good">Locked at mint</span>
+        <Link href="/launches">All tokens →</Link>
       </div>
-      {launch.allocations.map((a) => (
-        <div className="lp-source" key={a.index}>
-          <div>
-            <div className="lp-source-name">
-              <span className="lp-dot lp-dot--lock" />
-              {a.label}
-            </div>
-            <div className="lp-source-meta">
-              {launch.now < a.startTime ? `cliff until ${date(a.startTime).split(",")[0]}` : "vesting"} · fully vested{" "}
-              {date(a.endTime).split(",")[0]}
-            </div>
-          </div>
-          <div className="lp-source-figure">
-            {pct(bps(a.amount, launch.supply))}
-            <small>{amount(a.locked)} locked</small>
-          </div>
-        </div>
-      ))}
-      <div className="lp-source">
-        <div>
-          <div className="lp-source-name">
-            <span className="lp-dot lp-dot--free" />
-            Never locked
-          </div>
-          <div className="lp-source-meta">free float + liquidity</div>
-        </div>
-        <div className="lp-source-figure">
-          {pct(bps(free.toString(), launch.supply))}
-          <small>{amount(free)}</small>
-        </div>
+      <table className="lp-table">
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Still locked</th>
+            <th>Locks</th>
+            <th>Recipients</th>
+            <th>Next unlock</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tokens.length === 0 && (
+            <tr>
+              <td colSpan={6} className="lp-empty">
+                Nothing is locked on this network yet. The first lock shows up here, read from the chain.
+              </td>
+            </tr>
+          )}
+          {tokens.slice(0, 6).map((t) => {
+            const launch = launches.find((l) => l.policyId === t.policyId);
+            const href = `/token/${t.policyId}${launch && process.env.INDEXER_URL ? `?tx=${launch.launchTx}` : ""}`;
+            return (
+              <tr key={t.policyId}>
+                <td>
+                  <Link href={href} className="lp-tok">
+                    <span className="lp-ava">{t.ticker.slice(0, 2)}</span>
+                    <span>
+                      <b>${t.ticker}</b>
+                      <small>{short(t.policyId, 5)}</small>
+                    </span>
+                  </Link>
+                </td>
+                <td className="lp-num">{amount(t.remaining)}</td>
+                <td className="lp-num">{t.locks}</td>
+                <td className="lp-num">{t.recipients}</td>
+                <td className="lp-num lp-dim">{t.nextUnlock ? date(t.nextUnlock).split(",")[0] : "all unlocked"}</td>
+                <td>
+                  <span className={launch ? "lp-chip lp-chip--good" : "lp-chip"}>{launch ? "Minted here" : "Locked here"}</span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function VestingMock() {
+  // Cliff for 3 months, then linear over 9: the curve the contract enforces.
+  return (
+    <div className="lp-mock">
+      <div className="lp-mock-head">
+        <span>Team · 200,000,000 $DEMO</span>
+        <span className="lp-chip">cliff 3 mo · vest 9 mo</span>
       </div>
-      <div className="lp-sheet-foot">
-        <span>policy {short(launch.policyId, 6)}</span>
-        <span className="lp-good">✓ terms hash to the policy id</span>
+      <svg viewBox="0 0 420 220" className="lp-chart" aria-hidden>
+        {[40, 90, 140, 190].map((y) => (
+          <line key={y} x1="30" x2="410" y1={y} y2={y} className="lp-grid" />
+        ))}
+        <path d="M30 190 H125 L410 40 V190 Z" className="lp-area" />
+        <path d="M30 190 H125 L410 40" className="lp-curve" />
+        <line x1="125" x2="125" y1="30" y2="190" className="lp-mark" />
+        <line x1="268" x2="268" y1="30" y2="190" className="lp-now" />
+        <circle cx="268" cy="115" r="4.5" className="lp-dotc" />
+        <g transform="translate(278 70)">
+          <rect width="116" height="40" rx="8" className="lp-tip" />
+          <text x="10" y="17" className="lp-tip-a">100,000,000</text>
+          <text x="10" y="31" className="lp-tip-b">claimable, month 7</text>
+        </g>
+        {["Jan", "Mar", "May", "Jul", "Sep", "Nov", "Jan"].map((m, i) => (
+          <text key={i} x={30 + i * 63} y="210" className="lp-axis">
+            {m}
+          </text>
+        ))}
+        <text x="129" y="26" className="lp-axis">cliff</text>
+      </svg>
+    </div>
+  );
+}
+
+function ClaimMock() {
+  return (
+    <div className="lp-mock">
+      <div className="lp-mock-head">
+        <span>Airdrop · Season 1</span>
+        <span className="lp-chip">example</span>
+      </div>
+      <div className="lp-claim">
+        <span className="lp-claim-mark">
+          <Mark size={34} />
+        </span>
+        <b>Ready to claim</b>
+        <p>addr_test1qz…8f3k has 2,500 $DROP waiting at the vesting contract.</p>
+        <div className="lp-claim-row">
+          <span>Claimable now</span>
+          <span className="lp-num">2,500</span>
+        </div>
+        <div className="lp-claim-row">
+          <span>Still vesting</span>
+          <span className="lp-num">0</span>
+        </div>
+        <span className="lp-btn lp-btn--ink lp-btn--sm" style={{ alignSelf: "stretch", justifyContent: "center" }}>
+          Claim 2,500 $DROP
+        </span>
       </div>
     </div>
   );
 }
 
-function LaunchTicker({ launches }: { launches: LaunchView[] }) {
-  if (launches.length === 0) return <div className="lp-ticker" aria-hidden />;
-  const items = (copy: number) =>
-    launches.map((l) => (
-      <Link key={`${copy}-${l.policyId}`} href={trustHref(l)} className="lp-tick">
-        <span className="lp-ava">{l.ticker.slice(0, 2)}</span>
-        <b>${l.ticker}</b>
-        <span>{pct(bps(l.totals.locked, l.supply))} locked</span>
-      </Link>
-    ));
-  // Repeat short lists so the marquee always fills the strip.
-  const copies = Math.max(2, Math.ceil(12 / launches.length) * 2);
+function LockMock() {
+  const rows: [string, string][] = [
+    ["Token", "$HODL · LP"],
+    ["Amount", "25,000,000"],
+    ["Unlocks", "10 Dec 2027, 12:00 UTC"],
+    ["Can claim early", "No one"],
+    ["Recovery by locker", "after 10 Dec 2028"],
+  ];
   return (
-    <div className="lp-ticker" role="region" aria-label="Launches, read from the chain">
-      <span className="lp-ticker-tag">
-        <span className="lp-ticker-dot" aria-hidden />
-        Live
-      </span>
-      <div className="lp-ticker-track">
-        <div className="lp-ticker-run">{Array.from({ length: copies }, (_, i) => items(i))}</div>
+    <div className="lp-mock">
+      <div className="lp-mock-head">
+        <span>Token lock · Liquidity</span>
+        <span className="lp-chip lp-chip--good">on chain</span>
       </div>
+      <div className="lp-receipt">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <span>{k}</span>
+            <span className="lp-num">{v}</span>
+          </div>
+        ))}
+      </div>
+      <p className="lp-receipt-note">
+        Every lock gets a row like this on the token&apos;s public page, with a link to the transaction that made it.
+      </p>
     </div>
   );
 }
+
+const TIMELINE: { when: string; bad: [string, string, string]; good: [string, string, string] }[] = [
+  {
+    when: "Day 0 · launch",
+    bad: ["Team says 20% is vested", "A tweet and a spreadsheet. The tokens sit in a team wallet.", "wallet: 200,000,000 free"],
+    good: ["Team mints with Sluice", "The 20% goes straight into the vesting contract in the mint transaction.", "contract: 200,000,000 locked"],
+  },
+  {
+    when: "Day 2 · listing",
+    bad: ["The price runs", "Nothing stops the team wallet from moving. Buyers have to trust it.", "transfer possible"],
+    good: ["Nothing can move", "The contract rejects any claim before the cliff, from anyone.", "claimable: 0"],
+  },
+  {
+    when: "Month 3",
+    bad: ["The wallet sells", "The 'vested' tokens hit the market in one block.", "price −80%"],
+    good: ["The cliff passes", "Tokens start releasing pro rata, second by second.", "claimable: 22,222,222"],
+  },
+  {
+    when: "Month 12",
+    bad: ["Nobody can check", "There was never anything on chain to check.", "proof: none"],
+    good: ["Fully vested, publicly", "Every claim is a transaction, linked from the token page.", "proof: 1 link per lock"],
+  },
+];
 
 export default async function LandingPage() {
-  const launches = await catalog().catch(() => [] as LaunchView[]);
+  const [launches, tokens] = await Promise.all([
+    catalog().catch(() => [] as LaunchView[]),
+    lockedTokens().catch(() => [] as Locked[]),
+  ]);
+  const totalLocks = tokens.reduce((s, t) => s + t.locks, 0);
+  const recipients = tokens.reduce((s, t) => s + t.recipients, 0);
 
   return (
     <>
@@ -113,20 +220,267 @@ export default async function LandingPage() {
       <NotchNavbar />
 
       <AuroraHero className="lp-hero" id="top">
-        <div className="lp-hero-inner">
-          <div className="lp-hero-copy">
-            <p className="lp-eyebrow lp-rise">Token operations on Cardano · preprod</p>
-            <h1 className="lp-rise d1">
-              Release tokens
-              <br />
-              on schedule.
-            </h1>
-            <p className="lp-sub lp-rise d2">
-              Sluice locks, vests and airdrops Cardano native tokens through IOG&apos;s ContractsLibrary vesting
-              contract. Mint a token with the team allocation locked from its first block, and give every holder a page
-              that proves it.
+        <div className="lp-hero-center">
+          <Link href="/launches" className="lp-badge lp-rise">
+            <span className="lp-badge-tag">Live</span>
+            {tokens.length} token{tokens.length === 1 ? "" : "s"} locked on Cardano preprod
+            <span aria-hidden>→</span>
+          </Link>
+          <h1 className="lp-rise d1">
+            <Split lead="Release tokens" tail="on schedule, not on trust." />
+          </h1>
+          <p className="lp-sub lp-rise d2">
+            Sluice locks, vests and airdrops Cardano native tokens through IOG&apos;s ContractsLibrary vesting
+            contract. Mint with the team allocation locked from block one, and give every holder a page that proves
+            it.
+          </p>
+          <div className="lp-actions lp-rise d3">
+            <Link className="lp-btn lp-btn--ink" href="/dashboard">
+              Open app
+            </Link>
+            <Link className="lp-btn lp-btn--outline" href="#how">
+              How it works
+            </Link>
+          </div>
+        </div>
+        <div className="lp-hero-board lp-rise d3">
+          <RosterTable tokens={tokens} launches={launches} />
+        </div>
+      </AuroraHero>
+
+      <div className="lp-rails">
+        <section className="lp-built" aria-label="Built on">
+          <p>Built on and verified with</p>
+          <div className="lp-built-track">
+            <div className="lp-built-run">
+              {[...BUILT_ON, ...BUILT_ON].map((b, i) => (
+                <span key={i}>{b}</span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-stats" aria-label="On chain now">
+          <div>
+            <b>{tokens.length}</b>
+            <span>tokens with Sluice locks</span>
+          </div>
+          <div>
+            <b>{totalLocks}</b>
+            <span>locks held by the contract</span>
+          </div>
+          <div>
+            <b>{recipients}</b>
+            <span>recipients with a claim</span>
+          </div>
+          <div>
+            <b>{launches.length}</b>
+            <span>tokens minted with locks</span>
+          </div>
+        </section>
+
+        <section className="lp-sect lp-reveal" id="how">
+          <p className="lp-kicker">The problem, told plainly</p>
+          <h2 className="lp-h2 lp-center">
+            <Split lead="“Vested” is usually" tail="a promise in a spreadsheet." />
+          </h2>
+          <p className="lp-lead lp-center">
+            Most rugs need no exploit. The team holds a large unlocked allocation and sells it. Here is the same launch,
+            twice.
+          </p>
+          <div className="lp-versus">
+            <div className="lp-versus-head">
+              <span>A promise</span>
+              <span />
+              <span>A Sluice lock</span>
+            </div>
+            {TIMELINE.map((t, i) => (
+              <div className="lp-versus-row" key={t.when}>
+                <div className="lp-bad">
+                  <h3>– {t.bad[0]}</h3>
+                  <p>{t.bad[1]}</p>
+                  <code>{t.bad[2]}</code>
+                </div>
+                <div className="lp-when">
+                  <small>0{i + 1}</small>
+                  {t.when}
+                </div>
+                <div className="lp-good-col">
+                  <h3>✓ {t.good[0]}</h3>
+                  <p>{t.good[1]}</p>
+                  <code>{t.good[2]}</code>
+                </div>
+              </div>
+            ))}
+            <div className="lp-versus-row lp-versus-sum">
+              <div className="lp-bad">
+                <b className="lp-big lp-big--bad">−80%</b>
+                <p>holders find out when the price does</p>
+              </div>
+              <div className="lp-when">→</div>
+              <div className="lp-good-col">
+                <b className="lp-big lp-big--good">0 early</b>
+                <p>tokens can leave before the schedule, checked by the chain, not by us</p>
+              </div>
+            </div>
+          </div>
+          <p className="lp-footnote">Illustrative scenario. The Sluice column is exactly what the contract enforces.</p>
+        </section>
+
+        <section className="lp-sect lp-split lp-reveal" id="products">
+          <div>
+            <p className="lp-kicker">Vesting</p>
+            <h2 className="lp-h2">
+              <Split lead="Pay a team" tail="the way it was promised." />
+            </h2>
+            <p className="lp-lead">
+              A cliff, then a linear release, per recipient. Up to 30 recipients per transaction, each claiming only what
+              has vested.
             </p>
-            <div className="lp-actions lp-rise d3">
+            <ul className="lp-checks">
+              <Check>Cliff and vesting period per schedule</Check>
+              <Check>CSV upload for investors and contributors</Check>
+              <Check>Recipients claim from their own wallet</Check>
+            </ul>
+            <Link href="/vesting" className="lp-try">
+              Create a vesting schedule →
+            </Link>
+          </div>
+          <VestingMock />
+        </section>
+
+        <section className="lp-sect lp-split lp-split--flip lp-reveal">
+          <div>
+            <p className="lp-kicker">Airdrops</p>
+            <h2 className="lp-h2">
+              <Split lead="Thousands of wallets," tail="one claim page." />
+            </h2>
+            <p className="lp-lead">
+              Paste addresses and amounts. Sluice sends them in batches of 30, and every recipient claims at the vesting
+              contract, instantly or over time.
+            </p>
+            <ul className="lp-checks">
+              <Check>Instant or vested airdrops</Check>
+              <Check>Batches signed one after another, each confirmed</Check>
+              <Check>Unclaimed tokens return to you after the recovery date</Check>
+            </ul>
+            <Link href="/airdrop" className="lp-try">
+              Send an airdrop →
+            </Link>
+          </div>
+          <ClaimMock />
+        </section>
+
+        <section className="lp-sect lp-split lp-reveal">
+          <div>
+            <p className="lp-kicker">Token locks</p>
+            <h2 className="lp-h2">
+              <Split lead="Lock liquidity" tail="where buyers can see it." />
+            </h2>
+            <p className="lp-lead">
+              Lock a dev wallet, the treasury or LP tokens until a date. Nobody can move them before it, not even you.
+            </p>
+            <ul className="lp-checks">
+              <Check>Any Cardano native token, including LP tokens</Check>
+              <Check>Quick picks from 1 month to 2 years</Check>
+              <Check>A public proof link for every lock</Check>
+            </ul>
+            <Link href="/lock" className="lp-try">
+              Lock tokens →
+            </Link>
+          </div>
+          <LockMock />
+        </section>
+
+        <section className="lp-tiers lp-reveal">
+          <Link href="/launch">
+            <span className="lp-tier-tag">MINT</span>
+            <b>Token mint with locks</b>
+            <p>The minting policy refuses the mint unless the team and advisor allocations land in vesting.</p>
+          </Link>
+          <Link href="/launches">
+            <span className="lp-tier-tag">DASHBOARD</span>
+            <b>Every lock on a token</b>
+            <p>Any policy id: who can claim, when, how much is left, and the transaction behind each lock.</p>
+          </Link>
+          <Link href="/claim">
+            <span className="lp-tier-tag">CLAIM</span>
+            <b>One claim portal</b>
+            <p>Recipients connect a wallet and see everything locked for them across every token.</p>
+          </Link>
+        </section>
+      </div>
+
+      <section className="lp-ink">
+        <div className="lp-ink-inner lp-reveal">
+          <h2 className="lp-h2 lp-center">
+            <Split lead="A lock nobody" tail="can open early." />
+          </h2>
+          <div className="lp-ink-grid">
+            <div>
+              <b>0</b>
+              <span>tokens claimable before the schedule allows, by anyone</span>
+            </div>
+            <div>
+              <b>1</b>
+              <span>signature for up to 30 locks, vesting schedules or airdrop claims</span>
+            </div>
+            <div>
+              <b>2 ADA</b>
+              <span>held in each lock and returned on its final claim</span>
+            </div>
+            <div>
+              <b>365</b>
+              <span>days after the end before the locker can recover unclaimed tokens</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="lp-rails">
+        <section className="lp-sect lp-faq lp-reveal" id="faq">
+          <h2 className="lp-h2">FAQs</h2>
+          <div className="lp-faq-item">
+            <strong>What is Sluice?</strong>
+            <span>
+              Token operations for Cardano: minting with locked allocations, token locks, vesting and airdrops, all held
+              by IOG&apos;s ContractsLibrary vesting contract, with a public dashboard for every token.
+            </span>
+          </div>
+          <div className="lp-faq-item">
+            <strong>Who can cancel a lock?</strong>
+            <span>
+              Nobody, before the schedule allows. Only the named recipient can claim, and only what has vested. A year
+              after a schedule ends, the wallet that created the lock can recover what was never claimed.
+            </span>
+          </div>
+          <div className="lp-faq-item">
+            <strong>What does it cost?</strong>
+            <span>
+              Locks, vesting and airdrops cost the network fee plus 2 ADA held in each lock and returned on its final
+              claim. Minting a token pays a launch fee set on chain in a ContractsLibrary Settings datum.
+            </span>
+          </div>
+          <div className="lp-faq-item">
+            <strong>How do buyers check a lock?</strong>
+            <span>
+              Open the token&apos;s dashboard by policy id. Every figure is read from the chain, and every lock links to
+              the transaction that created it.
+            </span>
+          </div>
+          <div className="lp-faq-item">
+            <strong>Is it on mainnet?</strong>
+            <span>Not yet. Sluice runs on the Cardano preprod test network.</span>
+          </div>
+        </section>
+
+        <section className="lp-sect lp-reveal" style={{ paddingTop: 0 }}>
+          <div className="lp-band">
+            <div>
+              <h2>Put your tokens behind a sluice.</h2>
+              <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
+            </div>
+            <div className="lp-actions">
               <Link className="lp-btn lp-btn--ink" href="/dashboard">
                 Open app
               </Link>
@@ -135,177 +489,8 @@ export default async function LandingPage() {
               </Link>
             </div>
           </div>
-
-          <HeroSheet launch={launches[0]} />
-        </div>
-      </AuroraHero>
-
-      <LaunchTicker launches={launches} />
-
-      <section className="lp-wash" id="products">
-        <div className="lp-inner lp-reveal">
-          <h2>Everything a token needs after mint</h2>
-          <p className="lp-lead">
-            One contract holds the tokens, the schedule lives in its datum, and only the named wallet can claim what
-            has vested. Each product is a different schedule on the same guarantees.
-          </p>
-
-          <div className="lp-bento">
-            <div className="lp-cell lp-cell--flow">
-              <div className="lp-flow">
-                <svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
-                  <path className="lp-flow-line" d="M200 150 C 150 150 120 100 55 74" />
-                  <path className="lp-flow-line" d="M200 150 C 250 150 280 100 345 74" />
-                  <path className="lp-flow-line" d="M200 150 C 150 150 120 200 55 226" />
-                  <path className="lp-flow-line" d="M200 150 C 250 150 280 200 345 226" />
-                  <path className="lp-flow-hot" d="M200 150 C 150 150 120 100 55 74" />
-                  <path className="lp-flow-hot" d="M200 150 C 250 150 280 200 345 226" />
-                </svg>
-                <div className="lp-hub">
-                  <span className="orb">
-                    <Mark size={30} />
-                  </span>
-                  <em>Vesting contract</em>
-                </div>
-                <div className="lp-node" style={{ left: "4%", top: "12%" }}>
-                  <span className="orb">TEAM</span>
-                  <em>cliff + linear</em>
-                </div>
-                <div className="lp-node" style={{ right: "4%", top: "12%" }}>
-                  <span className="orb">LP</span>
-                  <em>date lock</em>
-                </div>
-                <div className="lp-node" style={{ left: "4%", bottom: "12%" }}>
-                  <span className="orb">SEED</span>
-                  <em>investor tranche</em>
-                </div>
-                <div className="lp-node" style={{ right: "4%", bottom: "12%" }}>
-                  <span className="orb">DROP</span>
-                  <em>airdrop claims</em>
-                </div>
-              </div>
-            </div>
-
-            <Link href="/launch" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Token mint</div>
-              <p className="small">Mint a token with team and advisor allocations locked in the same transaction.</p>
-            </Link>
-            <Link href="/lock" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Token locks</div>
-              <p className="small">Lock a dev wallet, treasury or LP tokens until a date. Nothing moves before it.</p>
-            </Link>
-            <Link href="/vesting" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Vesting</div>
-              <p className="small">Cliff then linear release for a team or investors, up to 30 recipients per transaction.</p>
-            </Link>
-            <Link href="/airdrop" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Airdrops</div>
-              <p className="small">Paste a list of wallets. Instant or vested claims, sent in batches.</p>
-            </Link>
-            <Link href="/launches" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Token dashboard</div>
-              <p className="small">Every lock on a token, from anyone, with a proof link for each one.</p>
-            </Link>
-            <Link href="/claim" className="lp-cell" style={{ textDecoration: "none" }}>
-              <div className="big">Claim portal</div>
-              <p className="small">Recipients see everything locked for them and claim what has vested.</p>
-            </Link>
-            <div className="lp-cell">
-              <div className="big">No early exits</div>
-              <p className="small">The contract rejects any claim beyond the vested amount, from anyone.</p>
-            </div>
-            <div className="lp-cell">
-              <div className="big">Your keys</div>
-              <p className="small">Every transaction is built for your wallet to sign. Sluice never holds a key.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="lp-inner lp-reveal" id="how">
-        <h2>How a lock works</h2>
-        <p className="lp-lead">Three steps, enforced on Cardano rather than by anyone&apos;s word.</p>
-        <div className="lp-feats">
-          <div className="lp-feat">
-            <span className="step">01</span>
-            <h3>Pick a token and a schedule</h3>
-            <p>
-              Any native token in your wallet. Choose an unlock date, or a cliff and a vesting period, and who can
-              claim.
-            </p>
-          </div>
-          <div className="lp-feat">
-            <span className="step">02</span>
-            <h3>Sign one transaction</h3>
-            <p>
-              The tokens move into IOG&apos;s ContractsLibrary vesting contract with the schedule in its datum. From then
-              on the contract alone decides what moves.
-            </p>
-          </div>
-          <div className="lp-feat">
-            <span className="step">03</span>
-            <h3>Share the proof</h3>
-            <p>
-              The token&apos;s dashboard lists every lock with its recipient, schedule and what is claimable, each with
-              its own link and transaction.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="lp-inner lp-faq lp-reveal" id="faq">
-        <h2>FAQs</h2>
-        <div className="lp-faq-item">
-          <strong>What is Sluice?</strong>
-          <span>
-            Token operations for Cardano: minting with locked allocations, token locks, vesting and airdrops, all held
-            by IOG&apos;s ContractsLibrary vesting contract, with a public dashboard for every token.
-          </span>
-        </div>
-        <div className="lp-faq-item">
-          <strong>Who can cancel a lock?</strong>
-          <span>
-            Nobody, before the schedule allows. Only the named recipient can claim, and only what has vested. A year
-            after a schedule ends, the wallet that created the lock can recover what was never claimed. Each lock shows
-            that date.
-          </span>
-        </div>
-        <div className="lp-faq-item">
-          <strong>What does it cost?</strong>
-          <span>
-            Locks, vesting and airdrops cost only the network fee, plus 2 ADA held in each lock and returned on its
-            final claim. Minting a token pays a launch fee set on chain in a ContractsLibrary Settings datum.
-          </span>
-        </div>
-        <div className="lp-faq-item">
-          <strong>How do buyers check a lock?</strong>
-          <span>
-            Open the token&apos;s dashboard by policy id. Every figure is read from the chain, and every lock links to
-            the transaction that created it.
-          </span>
-        </div>
-        <div className="lp-faq-item">
-          <strong>Is it on mainnet?</strong>
-          <span>Not yet. Sluice runs on the Cardano preprod test network.</span>
-        </div>
-      </section>
-
-      <section className="lp-inner lp-reveal" style={{ paddingTop: 0 }}>
-        <div className="lp-band">
-          <div>
-            <h2>Put your tokens behind a sluice.</h2>
-            <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
-          </div>
-          <div className="lp-actions">
-            <Link className="lp-btn lp-btn--ink" href="/dashboard">
-              Open app
-            </Link>
-            <Link className="lp-btn lp-btn--outline" href="/launches">
-              Browse tokens
-            </Link>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <footer className="lp-foot">
         <span>Sluice · token locks, vesting and airdrops for Cardano · preprod</span>
