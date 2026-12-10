@@ -107,13 +107,15 @@ export function ClaimList() {
           <div className="card" key={id(p)}>
             <div className="alloc-head">
               <h3 style={{ margin: 0 }}>
-                {p.verified ? <Link href={`/token/${p.policyId}`}>${p.ticker}</Link> : `$${p.ticker}`}{" "}
+                <Link href={`/token/${p.policyId}`}>${p.ticker}</Link>{" "}
                 {p.verified ? (
                   <span className="badge" style={{ marginLeft: 8 }}>
-                    Sluice launch
+                    Minted with Sluice
                   </span>
                 ) : (
-                  <span className="small error">standalone lock</span>
+                  <span className="pill" style={{ marginLeft: 8 }}>
+                    Lock
+                  </span>
                 )}
               </h3>
               <span className="mono">{amount(p.remaining)} still locked</span>
