@@ -10,7 +10,7 @@ const display = Instrument_Serif({ variable: "--font-display", weight: "400", su
 
 export const metadata: Metadata = {
   title: "Sluice",
-  description: "Token launches where the team allocation is locked in vesting at mint. Check the lock before you buy.",
+  description: "Token locks, vesting and airdrops for Cardano native tokens, held by IOG's ContractsLibrary vesting contract, with a public proof page for every lock.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

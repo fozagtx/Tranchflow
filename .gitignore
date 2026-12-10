@@ -35,3 +35,4 @@ off-chain/settings.preview.json
 # Planning doc, kept local
 Unrugged Launch PRD.pdf
 .playwright-mcp/
+.vercel
