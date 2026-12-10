@@ -29,6 +29,7 @@ import {
   LOCK_METADATA_LABEL,
   lockRecordFrom,
   type LockRecord,
+  KoiosChainProvider,
 } from "unrugged-launch-off-chain";
 
 import deployments from "@/config/deployments.json";
@@ -64,11 +65,9 @@ export function chain(): Promise<Chain> {
       return { provider, network, networkId: 0, name: "devnet" };
     }
     const projectId = (process.env.BLOCKFROST_PROJECT_ID ?? "").trim();
-    if (!projectId) {
-      throw new Error("BLOCKFROST_PROJECT_ID is not set (see app/.env.example)");
-    }
-    const name = process.env.CARDANO_NETWORK ?? "preprod";
-    const provider = new BlockfrostProvider(projectId) as unknown as Provider;
+    const name = (process.env.CARDANO_NETWORK ?? "preprod") as "preprod" | "preview" | "mainnet";
+    // Blockfrost when a key is set; otherwise Koios, the free public API.
+    const provider = (projectId ? new BlockfrostProvider(projectId) : new KoiosChainProvider(name)) as unknown as Provider;
     return { provider, network: name, networkId: name === "mainnet" ? 1 : 0, name };
   })();
   cached.catch(() => {

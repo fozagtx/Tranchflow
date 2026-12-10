@@ -25,3 +25,4 @@ export {
   SETTINGS_TOKEN_NAME,
 } from "@contracts-library/meshjs";
 export * from "./locks.js";
+export * from "./koios.js";
