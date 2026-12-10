@@ -773,3 +773,6 @@
 .lp-band h2 { font-family: var(--font-display), ui-serif, Georgia, serif; font-weight: 400; font-size: clamp(32px, 4vw, 46px); letter-spacing: -0.03em; line-height: 1.02; }
 .lp-faq-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 24px; }
 .lp-faq-item span { text-align: left; max-width: none; }
+.lp-built-run span { display: inline-flex; align-items: center; gap: 10px; }
+.lp-logo { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--hair-soft); }
+.lp-logo--dark { background: var(--ink); padding: 3px; }

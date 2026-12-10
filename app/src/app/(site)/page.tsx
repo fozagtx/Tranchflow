@@ -12,7 +12,16 @@ export const dynamic = "force-dynamic";
 
 type Locked = Awaited<ReturnType<typeof lockedTokens>>[number];
 
-const BUILT_ON = ["Cardano", "Plutus V3", "Aiken", "IOG ContractsLibrary", "MeshJS", "Blockfrost", "CIP-30 wallets", "Yaci DevKit"];
+const BUILT_ON: { name: string; logo: string; dark?: boolean }[] = [
+  { name: "Cardano", logo: "cardano" },
+  { name: "Plutus V3", logo: "intersect" },
+  { name: "Aiken", logo: "aiken" },
+  { name: "IOG ContractsLibrary", logo: "iog" },
+  { name: "MeshJS", logo: "meshjs", dark: true },
+  { name: "Blockfrost", logo: "blockfrost" },
+  { name: "CIP-30 wallets", logo: "cardano" },
+  { name: "Yaci DevKit", logo: "yaci" },
+];
 
 function Check({ children }: { children: React.ReactNode }) {
   return (
@@ -254,7 +263,11 @@ export default async function LandingPage() {
           <div className="lp-built-track">
             <div className="lp-built-run">
               {[...BUILT_ON, ...BUILT_ON].map((b, i) => (
-                <span key={i}>{b}</span>
+                <span key={i}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/logos/${b.logo}.png`} alt="" width={24} height={24} className={b.dark ? "lp-logo lp-logo--dark" : "lp-logo"} />
+                  {b.name}
+                </span>
               ))}
             </div>
           </div>
