@@ -1,0 +1,331 @@
+// Server-only chain access for the route handlers and server components.
+// The provider key never leaves the server: pages call these functions or the
+// /api routes, and the browser only ever talks to its wallet.
+
+import {
+  allocationStates,
+  BlockfrostProvider,
+  type ChainProvider,
+  customNetwork,
+  DEFAULT_BADGE,
+  decodeSettings,
+  decodeVestingDatum,
+  earnsBadge,
+  findSettingsUtxo,
+  LAUNCH_METADATA_LABEL,
+  type LaunchFee,
+  type LaunchTerms,
+  policyIdOf,
+  type SettingsDeployment,
+  type SettingsRef,
+  settingsRefFor,
+  termsFromMetadata,
+  TxBuilder,
+  vestedAt,
+  verifyTerms,
+  vestingScriptAddress,
+  fetchLocks,
+  YaciProvider,
+} from "unrugged-launch-off-chain";
+
+import deployments from "@/config/deployments.json";
+import type { LaunchListItem, LaunchView, Position, TrustResult } from "./types";
+
+type Provider = ChainProvider & { get(path: string): Promise<any> };
+
+export type Chain = {
+  provider: Provider;
+  network: Parameters<typeof customNetwork>[0] extends never ? never : any;
+  networkId: 0 | 1;
+  name: string;
+};
+
+let cached: Promise<Chain> | null = null;
+
+/**
+ * The chain this server reads: a local devnet when INDEXER_URL is set (the
+ * Playwright smoke test), otherwise Blockfrost for CARDANO_NETWORK (preprod).
+ */
+export function chain(): Promise<Chain> {
+  cached ??= (async () => {
+    const indexer = (process.env.INDEXER_URL ?? "").trim();
+    if (indexer) {
+      const provider = new YaciProvider(indexer) as unknown as Provider;
+      const block = await provider.get("blocks/latest");
+      const network = customNetwork({
+        name: "devnet",
+        systemStart: Number(block.time) * 1000 - Number(block.slot) * 1000,
+        slotLengthMs: 1000,
+        epochLength: 432000,
+      });
+      return { provider, network, networkId: 0, name: "devnet" };
+    }
+    const projectId = (process.env.BLOCKFROST_PROJECT_ID ?? "").trim();
+    if (!projectId) {
+      throw new Error("BLOCKFROST_PROJECT_ID is not set (see app/.env.example)");
+    }
+    const name = process.env.CARDANO_NETWORK ?? "preprod";
+    const provider = new BlockfrostProvider(projectId) as unknown as Provider;
+    return { provider, network: name, networkId: name === "mainnet" ? 1 : 0, name };
+  })();
+  cached.catch(() => {
+    cached = null;
+  });
+  return cached;
+}
+
+export async function builder(): Promise<TxBuilder> {
+  const c = await chain();
+  return new TxBuilder({ network: c.network, provider: c.provider });
+}
+
+/** The chain's `now`: the latest block's time, in POSIX ms. */
+export async function chainNow(): Promise<number> {
+  const block = await (await chain()).provider.get("blocks/latest");
+  return Number(block.time) * 1000;
+}
+
+/** This network's Settings deployment, from SETTINGS_DEPLOYMENT or the config file. */
+export async function deployment(): Promise<SettingsDeployment> {
+  const fromEnv = (process.env.SETTINGS_DEPLOYMENT ?? "").trim();
+  if (fromEnv) return JSON.parse(fromEnv) as SettingsDeployment;
+  const name = (await chain()).name;
+  const d = (deployments as Record<string, SettingsDeployment>)[name];
+  if (!d) throw new Error(`No Settings deployment for ${name}. Run \`just deploy\`.`);
+  return d;
+}
+
+export async function settings(): Promise<{
+  ref: SettingsRef;
+  fee: LaunchFee;
+  utxo: Awaited<ReturnType<typeof findSettingsUtxo>>;
+}> {
+  const c = await chain();
+  const ref = settingsRefFor(await deployment(), c.networkId);
+  const utxo = await findSettingsUtxo(c.provider, ref);
+  if (!utxo?.output.plutusData) throw new Error("The Settings UTxO is not on chain");
+  return { ref, fee: decodeSettings(utxo.output.plutusData).state.fee, utxo };
+}
+
+export function badgeThresholds() {
+  return {
+    minLockedBps: Number(process.env.BADGE_MIN_LOCKED_BPS ?? DEFAULT_BADGE.minLockedBps),
+    minDurationDays: Number(process.env.BADGE_MIN_DURATION_DAYS ?? DEFAULT_BADGE.minDurationDays),
+  };
+}
+
+async function tryGet(path: string): Promise<any | null> {
+  try {
+    return await (await chain()).provider.get(path);
+  } catch {
+    return null;
+  }
+}
+
+const hexToText = (hex: string) => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16)),
+    );
+  } catch {
+    return hex;
+  }
+};
+
+/** The launch terms published in a transaction's metadata, or null. */
+async function termsOfTx(txHash: string): Promise<{ terms: LaunchTerms; ticker: string } | null> {
+  const rows: { label: string; json_metadata: unknown }[] | null = await tryGet(
+    `txs/${txHash}/metadata`,
+  );
+  const row = rows?.find((r) => String(r.label) === String(LAUNCH_METADATA_LABEL));
+  if (!row) return null;
+  try {
+    return termsFromMetadata(row.json_metadata);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Everything the trust page shows, read from the chain. The token counts as
+ * ours only if the terms in its minting transaction hash to its policy id
+ * under this project's launch script.
+ */
+export async function readLaunch(policyId: string): Promise<TrustResult> {
+  if (!/^[0-9a-f]{56}$/.test(policyId)) {
+    return { status: "not-ours", policyId, reason: "That is not a policy id." };
+  }
+  const c = await chain();
+  const assets: { asset: string; quantity: string }[] | null = await tryGet(
+    `assets/policy/${policyId}`,
+  );
+  if (!assets || assets.length === 0) return { status: "not-found", policyId };
+  if (assets.length !== 1) {
+    return { status: "not-ours", policyId, reason: "This policy minted more than one asset name." };
+  }
+  const unit = assets[0]!.asset;
+  const info = await tryGet(`assets/${unit}`);
+  const launchTx: string | undefined = info?.initial_mint_tx_hash;
+  if (!launchTx) return { status: "not-found", policyId };
+  const published = await termsOfTx(launchTx);
+  if (!published) {
+    return {
+      status: "not-ours",
+      policyId,
+      reason: "Its minting transaction carries no Unrugged launch terms.",
+    };
+  }
+  const { terms, ticker } = published;
+  if (!verifyTerms(terms, policyId)) {
+    return {
+      status: "not-ours",
+      policyId,
+      reason:
+        "The terms in its minting transaction do not hash to this policy id, so the lock was not enforced by the Unrugged launch policy.",
+    };
+  }
+
+  const now = await chainNow();
+  const tx = await tryGet(`txs/${launchTx}`);
+  const launchedAt = tx?.block_time ? Number(tx.block_time) * 1000 : null;
+  const states = allocationStates(terms, policyId, await fetchLocks(c.provider, unit, c.networkId), now);
+  const sum = (f: (s: (typeof states)[number]) => bigint) => states.reduce((t, s) => t + f(s), 0n);
+  const committed = sum((s) => s.amount);
+  const locked = sum((s) => s.locked);
+  const released = sum((s) => s.released);
+  const badge = earnsBadge(terms.allocations, terms.supply, launchedAt ?? now, badgeThresholds());
+
+  const view: LaunchView = {
+    status: "verified",
+    policyId,
+    unit,
+    ticker: ticker || hexToText(terms.tokenName),
+    tokenName: terms.tokenName,
+    supply: terms.supply.toString(),
+    outstanding: String(info?.quantity ?? terms.supply),
+    launchTx,
+    launchedAt,
+    locker: terms.locker,
+    vestingAddress: vestingScriptAddress(c.networkId),
+    settingsPolicy: terms.settingsPolicy,
+    allocations: states.map((s, index) => ({
+      index,
+      label: s.label,
+      beneficiary: s.beneficiary,
+      amount: s.amount.toString(),
+      startTime: s.startTime,
+      endTime: s.endTime,
+      recoveryTime: s.recoveryTime,
+      locked: s.locked.toString(),
+      vested: s.vested.toString(),
+      released: s.released.toString(),
+      claimable: s.claimable.toString(),
+      locks: s.locks.map((l) => ({
+        txHash: l.utxo.input.txHash,
+        outputIndex: l.utxo.input.outputIndex,
+        remaining: l.remaining.toString(),
+      })),
+    })),
+    totals: {
+      committed: committed.toString(),
+      locked: locked.toString(),
+      released: released.toString(),
+      unlocked: (terms.supply - committed).toString(),
+    },
+    badge,
+    now,
+  };
+  return view;
+}
+
+/**
+ * Recent launches, from the metadata label every launch publishes under. A
+ * row is listed only if its terms hash to a policy that really minted in that
+ * transaction, so forged metadata does not show up.
+ */
+export async function listLaunches(limit = 20): Promise<LaunchListItem[]> {
+  const rows: { tx_hash: string; json_metadata: unknown }[] | null = await tryGet(
+    `metadata/txs/labels/${LAUNCH_METADATA_LABEL}?order=desc&count=${limit}`,
+  );
+  if (!rows) return [];
+  const items = await Promise.all(
+    rows.map(async (row): Promise<LaunchListItem | null> => {
+      try {
+        const { terms, ticker } = termsFromMetadata(row.json_metadata);
+        const policyId = policyIdOf(terms);
+        const info = await tryGet(`assets/${policyId}${terms.tokenName}`);
+        if (info?.initial_mint_tx_hash !== row.tx_hash) return null;
+        const committed = terms.allocations.reduce((s, a) => s + a.amount, 0n);
+        return {
+          policyId,
+          ticker: ticker || hexToText(terms.tokenName),
+          supply: terms.supply.toString(),
+          lockedBps: Number((committed * 10000n) / terms.supply),
+          launchTx: row.tx_hash,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return items.filter((i): i is LaunchListItem => i !== null);
+}
+
+/** Every vesting position whose beneficiary is `keyHash`, across launches. */
+export async function positionsOf(keyHash: string): Promise<Position[]> {
+  const c = await chain();
+  const now = await chainNow();
+  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const verified = new Map<string, Promise<TrustResult>>();
+  const out: Position[] = [];
+  for (const utxo of utxos) {
+    if (!utxo.output.plutusData) continue;
+    let datum;
+    try {
+      datum = decodeVestingDatum(utxo.output.plutusData);
+    } catch {
+      continue;
+    }
+    if (datum.beneficiary.kind !== "key" || datum.beneficiary.hash !== keyHash) continue;
+    const [asset] = datum.vesting;
+    if (!asset || datum.vesting.length !== 1 || asset.policyId === "") continue;
+    const unit = asset.policyId + asset.assetName;
+    if (!verified.has(asset.policyId)) verified.set(asset.policyId, readLaunch(asset.policyId));
+    const launch = await verified.get(asset.policyId)!;
+    const remaining = BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+    const vested = vestedAt(asset.total, datum.startTime, datum.endTime, now);
+    const released = asset.total - remaining;
+    out.push({
+      policyId: asset.policyId,
+      ticker: launch.status === "verified" ? launch.ticker : hexToText(asset.assetName),
+      unit,
+      verified: launch.status === "verified",
+      txHash: utxo.input.txHash,
+      outputIndex: utxo.input.outputIndex,
+      remaining: remaining.toString(),
+      total: asset.total.toString(),
+      startTime: datum.startTime,
+      endTime: datum.endTime,
+      recoveryTime: datum.recoveryTime,
+      vested: vested.toString(),
+      claimable: (vested > released ? vested - released : 0n).toString(),
+    });
+  }
+  return out;
+}
+
+/** The lock UTxO at `txHash#outputIndex`, decoded. */
+export async function lockAt(txHash: string, outputIndex: number) {
+  const c = await chain();
+  const utxos = await c.provider.fetchUTxOs(txHash, outputIndex);
+  const utxo = utxos.find((u) => u.input.outputIndex === outputIndex);
+  if (!utxo?.output.plutusData) throw new Error("That lock is not on chain (already claimed?)");
+  if (utxo.output.address !== vestingScriptAddress(c.networkId)) {
+    throw new Error("That output is not at the vesting script");
+  }
+  const datum = decodeVestingDatum(utxo.output.plutusData);
+  const [asset] = datum.vesting;
+  const unit = asset ? asset.policyId + asset.assetName : "";
+  const remaining = BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+  return { utxo, datum, remaining };
+}

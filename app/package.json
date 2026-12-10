@@ -1,0 +1,26 @@
+{
+  "name": "unrugged-launch-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "predev": "npm run off-chain",
+    "prebuild": "npm run off-chain",
+    "off-chain": "cd ../off-chain && npm install --no-fund --no-audit --loglevel=error && npm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "unrugged-launch-off-chain": "file:../off-chain"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}
