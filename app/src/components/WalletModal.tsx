@@ -111,12 +111,12 @@ export function WalletModal({
           </span>
           <h3>What is a wallet?</h3>
           <p>
-            A Cardano wallet holds your keys and signs transactions. Sluice builds each transaction and your wallet
-            shows it to you before you sign. Sluice never sees or holds a key.
+            A Cardano wallet holds your keys and signs transactions. Tranchflow builds each transaction and your wallet
+            shows it to you before you sign. Tranchflow never sees or holds a key.
           </p>
           <h3>Which network?</h3>
           <p>
-            Sluice runs on preprod. In your wallet&apos;s settings, switch the network to preprod and get test ADA from
+            Tranchflow runs on preprod. In your wallet&apos;s settings, switch the network to preprod and get test ADA from
             the Cardano faucet.
           </p>
           <a className="wm-link" href="https://docs.cardano.org/cardano-testnets/tools/faucet" target="_blank" rel="noreferrer">

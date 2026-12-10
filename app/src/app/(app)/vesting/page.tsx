@@ -1,6 +1,6 @@
 import { LockForm } from "@/components/LockForm";
 
-export const metadata = { title: "Vesting · Sluice" };
+export const metadata = { title: "Vesting · Tranchflow" };
 
 export default function Page() {
   return (

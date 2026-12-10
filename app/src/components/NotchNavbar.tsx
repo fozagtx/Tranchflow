@@ -40,9 +40,9 @@ export function NotchNavbar() {
             </div>
             <div className="nn-row">
               <div className="nn-left">
-                <Link href="/" className="nn-brand" aria-label="Sluice home">
+                <Link href="/" className="nn-brand" aria-label="Tranchflow home">
                   <Mark size={22} />
-                  <span>Sluice</span>
+                  <span>Tranchflow</span>
                 </Link>
                 <nav className="nn-links">
                   {LINKS.map((l) => (

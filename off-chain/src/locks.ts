@@ -10,7 +10,7 @@ import { lockParts, type VestingDatum } from "@contracts-library/meshjs";
 import { keyAddress, MIN_OUTPUT_LOVELACE, paymentKeyHash } from "./contract.js";
 import { DAY_MS, DEFAULT_RECOVERY_GRACE_MS } from "./schedule.js";
 
-/** Metadata label for a Sluice lock record (7414 is a launch). */
+/** Metadata label for a Tranchflow lock record (7414 is a launch). */
 export const LOCK_METADATA_LABEL = 7415;
 
 /** Most lock outputs one transaction carries; larger lists are batched. */

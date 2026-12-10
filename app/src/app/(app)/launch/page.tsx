@@ -1,6 +1,6 @@
 import { LaunchWizard } from "@/components/LaunchWizard";
 
-export const metadata = { title: "Launch a token · Sluice" };
+export const metadata = { title: "Launch a token · Tranchflow" };
 
 export default function LaunchPage() {
   return (

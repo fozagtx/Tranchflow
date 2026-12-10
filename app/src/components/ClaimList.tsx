@@ -110,7 +110,7 @@ export function ClaimList() {
                 <Link href={`/token/${p.policyId}`}>${p.ticker}</Link>{" "}
                 {p.verified ? (
                   <span className="badge" style={{ marginLeft: 8 }}>
-                    Minted with Sluice
+                    Minted with Tranchflow
                   </span>
                 ) : (
                   <span className="pill" style={{ marginLeft: 8 }}>

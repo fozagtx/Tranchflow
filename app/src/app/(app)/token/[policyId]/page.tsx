@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ policyId: string }> }) {
   const { policyId } = await params;
-  return { title: `Token ${short(policyId, 6)} · Sluice` };
+  return { title: `Token ${short(policyId, 6)} · Tranchflow` };
 }
 
 export default async function TrustPage({
@@ -74,7 +74,7 @@ export default async function TrustPage({
             <h1>No locks on this token</h1>
             <p>{result.reason}</p>
             <p>
-              It was not minted with Sluice, and nothing of it sits in a Sluice lock. Treat any claim of a locked team
+              It was not minted with Tranchflow, and nothing of it sits in a Tranchflow lock. Treat any claim of a locked team
               allocation as unverified.
             </p>
             <p className="mono small" style={{ marginTop: 8 }}>{policyId}</p>
@@ -93,7 +93,7 @@ export default async function TrustPage({
   );
 }
 
-/** A token not minted here that still has tokens in Sluice locks. */
+/** A token not minted here that still has tokens in Tranchflow locks. */
 function LockedToken({ policyId, locks, now }: { policyId: string; locks: LockRow[]; now: number }) {
   const sum = (f: (l: LockRow) => string) => locks.reduce((s, l) => s + BigInt(f(l)), 0n);
   const remaining = sum((l) => l.remaining);
@@ -140,7 +140,7 @@ function LockedToken({ policyId, locks, now }: { policyId: string; locks: LockRo
       <h2 className="section-title">Every lock on this token</h2>
       <LocksTable locks={locks} now={now} />
       <p className="small muted" style={{ marginTop: 14 }}>
-        This token was not minted with Sluice, so its total supply and any unlocked team tokens are not shown here.
+        This token was not minted with Tranchflow, so its total supply and any unlocked team tokens are not shown here.
         Policy <span className="mono">{policyId}</span>.
       </p>
     </div>

@@ -182,7 +182,7 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
     return {
       status: "not-ours",
       policyId,
-      reason: "Its minting transaction carries no Sluice launch terms.",
+      reason: "Its minting transaction carries no Tranchflow launch terms.",
     };
   }
   const { terms, ticker } = published;
@@ -195,7 +195,7 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
       status: "not-ours",
       policyId,
       reason:
-        "The terms in its minting transaction do not hash to this policy id, so the lock was not enforced by the Sluice launch policy.",
+        "The terms in its minting transaction do not hash to this policy id, so the lock was not enforced by the Tranchflow launch policy.",
     };
   }
 
@@ -500,7 +500,7 @@ export async function txConfirmed(txHash: string): Promise<boolean> {
   return (await tryGet(`txs/${txHash}`)) !== null;
 }
 
-/** Tokens with Sluice locks, grouped by policy, newest activity first. */
+/** Tokens with Tranchflow locks, grouped by policy, newest activity first. */
 export async function lockedTokens(): Promise<
   { policyId: string; ticker: string; locks: number; recipients: number; remaining: string; nextUnlock: number | null; lastEnd: number }[]
 > {

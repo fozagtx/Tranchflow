@@ -9,7 +9,7 @@ const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const display = Instrument_Serif({ variable: "--font-display", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Sluice",
+  title: "Tranchflow",
   description: "Token locks, vesting and airdrops for Cardano native tokens, held by IOG's ContractsLibrary vesting contract, with a public proof page for every lock.",
 };
 

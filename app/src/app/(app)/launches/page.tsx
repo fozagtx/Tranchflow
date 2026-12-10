@@ -31,7 +31,7 @@ export default async function Home() {
           <p className="eyebrow">Token dashboard</p>
           <h1>Tokens</h1>
           <p>
-            Every token with tokens held by Sluice: minted here with locked allocations, or locked, vested and airdropped
+            Every token with tokens held by Tranchflow: minted here with locked allocations, or locked, vested and airdropped
             afterwards. Open one to see each lock, its schedule and what can be claimed.
           </p>
         </div>
@@ -64,7 +64,7 @@ export default async function Home() {
       </div>
 
       {error && <p className="error">{error}</p>}
-      <h2 className="section-title">Minted with Sluice</h2>
+      <h2 className="section-title">Minted with Tranchflow</h2>
       <Catalog launches={launches} linkTx={!!process.env.INDEXER_URL} />
 
       <h2 className="section-title">All locked tokens</h2>

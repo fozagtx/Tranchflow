@@ -196,7 +196,7 @@ const TIMELINE: { when: string; bad: [string, string, string]; good: [string, st
   {
     when: "Day 0 · launch",
     bad: ["Team says 20% is vested", "A tweet and a spreadsheet. The tokens sit in a team wallet.", "wallet: 200,000,000 free"],
-    good: ["Team mints with Sluice", "The 20% goes straight into the vesting contract in the mint transaction.", "contract: 200,000,000 locked"],
+    good: ["Team mints with Tranchflow", "The 20% goes straight into the vesting contract in the mint transaction.", "contract: 200,000,000 locked"],
   },
   {
     when: "Day 2 · listing",
@@ -239,7 +239,7 @@ export default async function LandingPage() {
             <Split lead="Release tokens" tail="on schedule, not on trust." />
           </h1>
           <p className="lp-sub lp-rise d2">
-            Sluice locks, vests and airdrops Cardano native tokens through IOG&apos;s ContractsLibrary vesting
+            Tranchflow locks, vests and airdrops Cardano native tokens through IOG&apos;s ContractsLibrary vesting
             contract. Mint with the team allocation locked from block one, and give every holder a page that proves
             it.
           </p>
@@ -276,7 +276,7 @@ export default async function LandingPage() {
         <section className="lp-stats" aria-label="On chain now">
           <div>
             <b>{tokens.length}</b>
-            <span>tokens with Sluice locks</span>
+            <span>tokens with Tranchflow locks</span>
           </div>
           <div>
             <b>{totalLocks}</b>
@@ -305,7 +305,7 @@ export default async function LandingPage() {
             <div className="lp-versus-head">
               <span>A promise</span>
               <span />
-              <span>A Sluice lock</span>
+              <span>A Tranchflow lock</span>
             </div>
             {TIMELINE.map((t, i) => (
               <div className="lp-versus-row" key={t.when}>
@@ -337,7 +337,7 @@ export default async function LandingPage() {
               </div>
             </div>
           </div>
-          <p className="lp-footnote">Illustrative scenario. The Sluice column is exactly what the contract enforces.</p>
+          <p className="lp-footnote">Illustrative scenario. The Tranchflow column is exactly what the contract enforces.</p>
         </section>
 
         <section className="lp-sect lp-split lp-reveal" id="products">
@@ -369,7 +369,7 @@ export default async function LandingPage() {
               <Split lead="Thousands of wallets," tail="one claim page." />
             </h2>
             <p className="lp-lead">
-              Paste addresses and amounts. Sluice sends them in batches of 30, and every recipient claims at the vesting
+              Paste addresses and amounts. Tranchflow sends them in batches of 30, and every recipient claims at the vesting
               contract, instantly or over time.
             </p>
             <ul className="lp-checks">
@@ -454,7 +454,7 @@ export default async function LandingPage() {
         <section className="lp-sect lp-faq lp-reveal" id="faq">
           <h2 className="lp-h2">FAQs</h2>
           <div className="lp-faq-item">
-            <strong>What is Sluice?</strong>
+            <strong>What is Tranchflow?</strong>
             <span>
               Token operations for Cardano: minting with locked allocations, token locks, vesting and airdrops, all held
               by IOG&apos;s ContractsLibrary vesting contract, with a public dashboard for every token.
@@ -483,14 +483,14 @@ export default async function LandingPage() {
           </div>
           <div className="lp-faq-item">
             <strong>Is it on mainnet?</strong>
-            <span>Not yet. Sluice runs on the Cardano preprod test network.</span>
+            <span>Not yet. Tranchflow runs on the Cardano preprod test network.</span>
           </div>
         </section>
 
         <section className="lp-sect lp-reveal" style={{ paddingTop: 0 }}>
           <div className="lp-band">
             <div>
-              <h2>Put your tokens behind a sluice.</h2>
+              <h2>Release your tokens in tranches.</h2>
               <p>Lock, vest or airdrop in one signature, and give holders a page they can check.</p>
             </div>
             <div className="lp-actions">
@@ -506,7 +506,7 @@ export default async function LandingPage() {
       </div>
 
       <footer className="lp-foot">
-        <span>Sluice · token locks, vesting and airdrops for Cardano · preprod</span>
+        <span>Tranchflow · token locks, vesting and airdrops for Cardano · preprod</span>
         <span>
           <Link href="/launches">Tokens</Link> · <Link href="/claim">Claim</Link> ·{" "}
           <a href="https://github.com/fozagtx/Unrugged-launch" target="_blank" rel="noreferrer">
