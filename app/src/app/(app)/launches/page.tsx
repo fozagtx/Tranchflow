@@ -1,18 +1,17 @@
 import Link from "next/link";
 
 import { Catalog } from "@/components/Catalog";
-import { LockedTokensTable } from "@/components/LockedTokensTable";
-import { catalog, lockedTokens } from "@/lib/server";
+import { TokenSearch } from "@/components/TokenSearch";
+import { catalog } from "@/lib/server";
 import type { LaunchView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   let launches: LaunchView[] = [];
-  let locked: Awaited<ReturnType<typeof lockedTokens>> = [];
   let error: string | null = null;
   try {
-    [launches, locked] = await Promise.all([catalog(), lockedTokens()]);
+    launches = await catalog();
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -31,8 +30,7 @@ export default async function Home() {
           <p className="eyebrow">Token dashboard</p>
           <h1>Tokens</h1>
           <p>
-            Every token with tokens held by Tranchflow: minted here with locked allocations, or locked, vested and airdropped
-            afterwards. Open one to see each lock, its schedule and what can be claimed.
+            Tokens launched with their allocations locked. Open one to see each lock, its schedule and what can be claimed.
           </p>
         </div>
         <Link href="/launch" className="btn">
@@ -67,13 +65,8 @@ export default async function Home() {
       <h2 className="section-title">Minted with Tranchflow</h2>
       <Catalog launches={launches} linkTx={!!process.env.INDEXER_URL} />
 
-      <h2 className="section-title">All locked tokens</h2>
-      <LockedTokensTable
-        tokens={locked.map((t) => {
-          const launch = launches.find((l) => l.policyId === t.policyId);
-          return { ...t, mintedHere: !!launch, hint: process.env.INDEXER_URL ? launch?.launchTx : undefined };
-        })}
-      />
+      <h2 className="section-title">Check any other token</h2>
+      <TokenSearch />
     </>
   );
 }

@@ -113,7 +113,7 @@ export function Dashboard({ children }: { children: ReactNode }) {
       <section aria-label="Your locks at a glance" className="stats" style={{ marginTop: 0 }}>
         <Figure label="Ready to claim" value={figure(claimable.length)} note={claimable.length === 1 ? "lock" : "locks"} />
         <Figure label="Locked for you" value={figure(incoming.length)} note="you can claim these on schedule" />
-        <Figure label="Locked by you" value={figure(created.length)} note="for other people, or your later self" />
+        <Figure label="Locked by you" value={figure(created.length)} note="schedules you created" />
         <Figure
           label="Next unlock"
           value={figure(upcoming.length ? date(Math.min(...upcoming)).split(",")[0]! : "None")}
@@ -161,7 +161,7 @@ export function Dashboard({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="dash-head">
-            <h2>Start something</h2>
+            <h2>Create</h2>
           </div>
           <ul className="dash-actions">
             {ACTIONS.map((a) => (
@@ -200,7 +200,7 @@ export function Dashboard({ children }: { children: ReactNode }) {
             </>
           )}
           <div className="dash-head">
-            <h2>Everything locked on Tranchflow</h2>
+            <h2>Launched with Tranchflow</h2>
             <Link href="/launches">See all</Link>
           </div>
           {children}

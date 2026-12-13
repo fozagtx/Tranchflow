@@ -163,6 +163,7 @@ b, strong { font-weight: 500; }
 .tab .count { font-weight: 400; opacity: 0.7; margin-left: 2px; }
 
 /* Forms */
+.search { display: flex; gap: 8px; max-width: 640px; }
 .field { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .field label { font-size: 15px; font-weight: 500; }
 .field .hint, .hint { font-size: 14px; color: var(--muted); }

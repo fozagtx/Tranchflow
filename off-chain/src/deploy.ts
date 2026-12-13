@@ -2,9 +2,8 @@
 //
 //   1. Launch the Settings instance with a 100 ADA launch fee, unless
 //      settings.preprod.json already names one.
-//   2. Submit two demo launches: one on a long schedule (it earns the Verified
-//      lock badge) and one on a short schedule whose cliff passes within
-//      minutes, for the claim demo.
+//   2. Submit two example launches: one whose seed backers can sell before
+//      the unlock (tranche tokens), and one with plain team and treasury vesting.
 //   3. Write the Settings, vesting and launch addresses and policy ids to
 //      deployments/preprod.json, into the README table between the
 //      DEPLOYMENTS markers, and the Settings deployment into the app config.
@@ -35,7 +34,6 @@ import { chainTime, launchSettings, settingsRefFor } from "./settings.js";
 const NETWORK = "preprod";
 const LAUNCH_FEE = 100_000_000n;
 const ROOT = resolve(import.meta.dirname, "..", "..");
-const MINUTE = 60_000;
 
 // Deploy to preprod even when a local devnet's details sit in ../.env.
 process.env.CARDANO_NETWORK = NETWORK;
@@ -45,21 +43,22 @@ type DemoLaunch = { name: string; ticker: string; supply: bigint; specs: (me: st
 
 const DEMOS: DemoLaunch[] = [
   {
-    name: "Long schedule (badge)",
-    ticker: "STEADY",
+    name: "Team vesting, backers can sell early",
+    ticker: "ALDER",
     supply: 1_000_000_000n,
     specs: (me) => [
-      { label: "Team", beneficiary: me, bps: 4000, cliffMs: 180 * DAY_MS, durationMs: 720 * DAY_MS },
-      { label: "Advisors", beneficiary: me, bps: 1500, cliffMs: 180 * DAY_MS, durationMs: 365 * DAY_MS },
+      { label: "Team", beneficiary: me, bps: 2000, cliffMs: 365 * DAY_MS, durationMs: 730 * DAY_MS, team: true },
+      { label: "Seed backers", beneficiary: me, bps: 2000, cliffMs: 180 * DAY_MS, durationMs: 180 * DAY_MS, tradable: true },
+      { label: "Ecosystem fund", beneficiary: me, bps: 1500, cliffMs: 180 * DAY_MS, durationMs: 730 * DAY_MS },
     ],
   },
   {
-    name: "Short schedule (claim demo)",
-    ticker: "QUICK",
-    supply: 1_000_000_000n,
+    name: "Team and treasury vesting",
+    ticker: "KESTREL",
+    supply: 250_000_000n,
     specs: (me) => [
-      { label: "Team", beneficiary: me, bps: 2000, cliffMs: 10 * MINUTE, durationMs: 120 * MINUTE },
-      { label: "Advisors", beneficiary: me, bps: 500, cliffMs: 10 * MINUTE, durationMs: 240 * MINUTE },
+      { label: "Team", beneficiary: me, bps: 2500, cliffMs: 365 * DAY_MS, durationMs: 1095 * DAY_MS, team: true },
+      { label: "Treasury", beneficiary: me, bps: 3000, cliffMs: 180 * DAY_MS, durationMs: 730 * DAY_MS },
     ],
   },
 ];

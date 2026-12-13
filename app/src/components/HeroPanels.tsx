@@ -26,7 +26,7 @@ function LivePanel({ tokens }: { tokens: LockedToken[] | null }) {
   return (
     <>
       <div className="lp-panel-top">
-        <h3>Locked right now</h3>
+        <h3>Launched here</h3>
         <span className="live">Live</span>
       </div>
       <ul className="lp-locks">
@@ -46,7 +46,7 @@ function LivePanel({ tokens }: { tokens: LockedToken[] | null }) {
         {tokens?.length === 0 && <li>Nothing is locked yet.</li>}
       </ul>
       <div className="lp-total">
-        <span>Locks held by the contract</span>
+        <span>Locks protecting buyers</span>
         <strong>{locks}</strong>
       </div>
     </>
@@ -55,9 +55,9 @@ function LivePanel({ tokens }: { tokens: LockedToken[] | null }) {
 
 const STORY = [
   { who: "Ana backs a launch", what: "Her 1,000 tokens are locked until 1 June", holder: "Ana", state: "Locked" },
-  { who: "She gets 1,000 DEMO.20270601", what: "One date token for every locked token", holder: "Ana", state: "Hers to keep or sell" },
+  { who: "She receives 1,000 ALDER.20270601", what: "One date token for every locked token", holder: "Ana", state: "Hers to keep or sell" },
   { who: "Ana sells them to Ben in March", what: "The real tokens have not moved", holder: "Ben", state: "Still locked" },
-  { who: "On 1 June, Ben swaps them", what: "Date tokens in, real tokens out, one for one", holder: "Ben", state: "Has 1,000 DEMO" },
+  { who: "On 1 June, Ben swaps them", what: "Date tokens in, real tokens out, one for one", holder: "Ben", state: "Has 1,000 ALDER" },
 ];
 
 /** One tranche token's life: minted against a lock, sold, then swapped for the real tokens. */
@@ -67,7 +67,7 @@ function TradePanel() {
   return (
     <>
       <div className="lp-panel-top">
-        <h3>Sell before the unlock</h3>
+        <h3>Backers can sell early</h3>
         <span className="pill">Example</span>
       </div>
       <ol className="lp-story">
@@ -100,11 +100,11 @@ function SwapPanel() {
       <div className="lp-try">
         <div>
           <p>You hand in</p>
-          <strong>1,000 DEMO.20270601</strong>
+          <strong>1,000 ALDER.20270601</strong>
         </div>
         <div>
           <p>{open ? "From 1 June 2027" : "Before 1 June 2027"}</p>
-          <strong className={open ? "lp-yes" : "lp-no"}>{open ? "You get 1,000 DEMO" : "Rejected: too early"}</strong>
+          <strong className={open ? "lp-yes" : "lp-no"}>{open ? "You get 1,000 ALDER" : "Rejected: too early"}</strong>
         </div>
         <p className="lp-ink-note">Whoever holds the date tokens can swap them. They are burned as the real tokens come out.</p>
       </div>
@@ -116,7 +116,7 @@ function EarlyPanel() {
   const late = useBeat(2, 2600) === 1;
   return (
     <>
-      <h3>Nobody gets out early</h3>
+      <h3>Nothing leaves early</h3>
       <div className="lp-try">
         <div>
           <p>{late ? "After the unlock date, the recipient claims" : "Before the unlock date, anyone tries to withdraw"}</p>
@@ -135,9 +135,9 @@ function EarlyPanel() {
 export function HeroPanels({ tokens }: { tokens: LockedToken[] | null }) {
   const [active, setActive] = useState(0);
   const panels: { title: string; icon: IconName; content: ReactNode }[] = [
-    { title: "Sell before unlock", icon: "trade", content: <TradePanel /> },
+    { title: "Backers sell early", icon: "trade", content: <TradePanel /> },
     { title: "Swap on the day", icon: "swap", content: <SwapPanel /> },
-    { title: "Locked right now", icon: "lock", content: <LivePanel tokens={tokens} /> },
+    { title: "Launched here", icon: "lock", content: <LivePanel tokens={tokens} /> },
     { title: "Never early", icon: "shield", content: <EarlyPanel /> },
   ];
   return (

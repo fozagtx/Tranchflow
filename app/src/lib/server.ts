@@ -36,6 +36,7 @@ import {
 } from "unrugged-launch-off-chain";
 
 import deployments from "@/config/deployments.json";
+import superseded from "@/config/superseded.json";
 import type { Holding, LaunchListItem, LaunchView, LockRow, Position, TrancheView, TrustResult } from "./types";
 
 type Provider = ChainProvider & { get(path: string): Promise<any> };
@@ -453,7 +454,7 @@ export async function catalog(limit = 40): Promise<LaunchView[]> {
     }),
   );
   return views
-    .filter((v): v is LaunchView => v !== null)
+    .filter((v): v is LaunchView => v !== null && !superseded.includes(v.policyId))
     .sort((x, y) => (y.launchedAt ?? 0) - (x.launchedAt ?? 0));
 }
 
@@ -617,6 +618,18 @@ export async function supplyOf(unit: string): Promise<bigint | null> {
 /** Whether a transaction is on chain yet. */
 export async function txConfirmed(txHash: string): Promise<boolean> {
   return (await tryGet(`txs/${txHash}`)) !== null;
+}
+
+/**
+ * Locks of tokens minted with Tranchflow. The vesting script is shared by every
+ * ContractsLibrary user, so other tokens there are not ours to list.
+ */
+export async function launchedTokens() {
+  const [launches, locked] = await Promise.all([catalog(), lockedTokens()]);
+  return launches.flatMap((l) => {
+    const t = locked.find((x) => x.policyId === l.policyId);
+    return t ? [{ ...t, hint: process.env.INDEXER_URL ? l.launchTx : undefined }] : [];
+  });
 }
 
 /** Tokens with Tranchflow locks, grouped by policy, newest activity first. */

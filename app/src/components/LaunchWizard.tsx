@@ -44,7 +44,7 @@ type BuildResult = { tx: string; policyId: string; launchFee: string; fee: strin
 
 export function LaunchWizard() {
   const { connected, payer, signAndSubmit } = useWallet();
-  const [ticker, setTicker] = useState("UNRUG");
+  const [ticker, setTicker] = useState("");
   const [supply, setSupply] = useState("1000000000");
   const [rows, setRows] = useState<Row[]>([blank("Team", "20", "3", "12"), blank("Advisors", "5", "1", "6")]);
   const [settings, setSettings] = useState<{ launchFee: string } | null>(null);
@@ -152,7 +152,7 @@ export function LaunchWizard() {
           <div className="row two">
             <div className="field">
               <label htmlFor="ticker">Ticker</label>
-              <input id="ticker" className="input" value={ticker} onChange={(e) => setTicker(e.target.value.trim())} />
+              <input id="ticker" className="input" placeholder="ALDER" value={ticker} onChange={(e) => setTicker(e.target.value.trim())} />
               <span className="hint">Also the on-chain asset name.</span>
             </div>
             <div className="field">
@@ -308,7 +308,7 @@ export function LaunchWizard() {
           <div className="note" style={{ marginTop: 16 }}>
             The creator can recover a lock&apos;s leftover only one year after it fully vests. Your trust page will say so.
           </div>
-          {problems.length > 0 && (
+          {connected && problems.length > 0 && (
             <ul className="error" style={{ paddingLeft: 18 }}>
               {problems.map((p) => (
                 <li key={p}>{p}</li>

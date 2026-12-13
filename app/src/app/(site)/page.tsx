@@ -6,7 +6,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { LockedTokensTable } from "@/components/LockedTokensTable";
 import { Wordmark } from "@/components/Mark";
 import { OpenAppButton } from "@/components/OpenAppButton";
-import { catalog, lockedTokens } from "@/lib/server";
+import { launchedTokens } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -94,11 +94,11 @@ const VERSUS: { title: string; lock?: boolean; rows: [string, string][] }[] = [
 
 const FAQ: [string, string][] = [
   ["Who can cancel a lock?", "Nobody. Only the person it was made for can claim, and only what has been released. A year after the schedule ends, whoever made the lock can take back anything left unclaimed. Sellable shares can never be taken back."],
-  ["What is a date token?", "We also call it a tranche token. It is a normal Cardano token that stands for one locked token on one unlock day, like STEADY.20270601. Anyone can hold it or sell it, and from that day it swaps one for one for the real token. If you lose it, nobody can get the tokens behind it."],
+  ["What is a date token?", "We also call it a tranche token. It is a normal Cardano token that stands for one locked token on one unlock day, like ALDER.20270601. Anyone can hold it or sell it, and from that day it swaps one for one for the real token. If you lose it, nobody can get the tokens behind it."],
   ["Can I sell tokens I locked another way?", "Not yet. Date tokens are made when you mint a new token and tick “Tradable” on a share. Locks, vesting and airdrops on existing tokens stay with the person they were made for."],
   ["What does it cost?", "Locks, vesting and airdrops cost the normal network fee, plus about 2 ADA that sits in each lock and comes back with the final claim. Minting a token also pays a launch fee, shown before you sign."],
   ["How does a buyer check a lock?", "They open the token's page. Every number is read from the chain, and every lock links to the transaction that made it."],
-  ["Is this real money?", "Not yet. Tranchflow runs on preprod, Cardano's test network, where ADA is free and worth nothing."],
+  ["Is it on mainnet?", "Not yet. Tranchflow runs on preprod, Cardano's test network, where ADA has no value."],
 ];
 
 function Tiles({ logos, far }: { logos: string[]; far?: boolean }) {
@@ -115,16 +115,13 @@ function Tiles({ logos, far }: { logos: string[]; far?: boolean }) {
 }
 
 async function LivePanels() {
-  return <HeroPanels tokens={await lockedTokens().catch(() => null)} />;
+  return <HeroPanels tokens={await launchedTokens().catch(() => null)} />;
 }
 
 async function LiveTable() {
-  const [launches, locked] = await Promise.all([catalog().catch(() => []), lockedTokens().catch(() => null)]);
+  const locked = await launchedTokens().catch(() => null);
   if (!locked) return <p className="card dash-empty">The chain can&apos;t be read right now. Try again in a minute.</p>;
-  const tokens = locked.slice(0, 6).map((t) => {
-    const launch = launches.find((l) => l.policyId === t.policyId);
-    return { ...t, mintedHere: !!launch, hint: process.env.INDEXER_URL ? launch?.launchTx : undefined };
-  });
+  const tokens = locked.slice(0, 6);
   return <LockedTokensTable tokens={tokens} />;
 }
 
@@ -137,9 +134,9 @@ export default function LandingPage() {
         <Wordmark />
         <div>
           <nav aria-label="Sections">
-            <a href="#trade">Sell before unlock</a>
-            <a href="#how">What you can do</a>
-            <a href="#why">Why lock</a>
+            <a href="#trade">For backers</a>
+            <a href="#how">Product</a>
+            <a href="#why">For buyers</a>
             <Link href="/launches">All tokens</Link>
           </nav>
           <OpenAppButton className="btn" />
@@ -149,13 +146,13 @@ export default function LandingPage() {
       <main>
         <section className="lp-wrap lp-hero">
           <h1>
-            <span>Locked tokens</span> <span>you can sell</span>
+            <span>Token launches</span> <span>buyers can trust</span>
           </h1>
           <p>
-            Launch a Cardano token with the team and backers locked. The team waits for its dates. Backers get tokens they
-            can sell today, and whoever holds them on the unlock day swaps them for the real thing.
+            Lock the team&apos;s tokens the moment you launch on Cardano. Early backers can still sell their position, and anyone
+            can check every unlock date.
           </p>
-          <OpenAppButton className="btn lg">Try it free</OpenAppButton>
+          <OpenAppButton className="btn lg">Open the app</OpenAppButton>
           <div className="lp-stage">
             <Tiles logos={far1} far />
             <Tiles logos={near1} />
@@ -168,7 +165,7 @@ export default function LandingPage() {
         </section>
 
         <section id="trade" className="lp-wrap lp-sect">
-          <h2>Sell your share without breaking the lock</h2>
+          <h2>How backers sell early</h2>
           <ol className="lp-grid">
             {STEPS.map((s, i) => (
               <li key={s.title} className={i === 1 ? "lp-cell lp-cell--yellow" : "lp-cell"}>
@@ -196,7 +193,7 @@ export default function LandingPage() {
         </section>
 
         <section id="how" className="lp-wrap lp-sect">
-          <h2>Four ways to use it</h2>
+          <h2>One place to distribute a token</h2>
           <ul className="lp-grid lp-grid--four">
             {CARDS.map((c, i) => (
               <li key={c.name} className={`lp-card ${i === 0 ? "lp-card--first" : "lp-card--glow"}`}>
@@ -223,7 +220,7 @@ export default function LandingPage() {
         </section>
 
         <section id="why" className="lp-wrap lp-sect">
-          <h2>A promise, or a lock</h2>
+          <h2>Why buyers trust it</h2>
           <div className="lp-versus">
             {VERSUS.map((v) => (
               <div key={v.title} className={v.lock ? "is-lock" : undefined}>
@@ -243,33 +240,31 @@ export default function LandingPage() {
         </section>
 
         <section className="lp-wrap lp-sect">
-          <h2>Locked on Tranchflow</h2>
+          <h2>Launched with Tranchflow</h2>
           <Suspense fallback={<p className="card dash-empty">Reading the chain…</p>}>
             <LiveTable />
           </Suspense>
         </section>
 
         <section className="lp-wrap lp-sect">
-          <h2>Your tokens stay safe</h2>
+          <h2>Security</h2>
           <div className="lp-grid">
             <article className="lp-cell">
               <div>
                 <h3>We can&apos;t touch them</h3>
                 <p>A contract written by Input Output, the team behind Cardano, holds the tokens. We never do.</p>
               </div>
-              <Link href="/claim">See a claim rejected for yourself</Link>
             </article>
             <article className="lp-cell lp-cell--yellow">
               <div>
-                <h3>Can be taken early</h3>
-                <p>By the team, by a buyer, or by us.</p>
+                <h3>Nothing leaves early</h3>
+                <p>The contract rejects every withdrawal before its date, whoever asks: the team, a buyer, or us.</p>
               </div>
-              <p className="lp-huge">0</p>
             </article>
             <article className="lp-cell">
               <div>
-                <h3>The one catch</h3>
-                <p>A lock can&apos;t be undone. Check the dates and the wallet before you sign, because we can&apos;t fix them after.</p>
+                <h3>Locks are final</h3>
+                <p>Once signed, a lock can&apos;t be changed or cancelled, by you or by us. You review every date and wallet first.</p>
               </div>
             </article>
             <article className="lp-cell lp-cell--wide">
@@ -301,9 +296,9 @@ export default function LandingPage() {
 
         <div className="lp-wrap">
           <section className="lp-close">
-            <h2>Try it with play money</h2>
-            <p>Tranchflow is on a test network. Get free test ADA, lock a token and see its public page.</p>
-            <OpenAppButton className="btn lg">Try it free</OpenAppButton>
+            <h2>Launch your token with its locks built in</h2>
+            <p>Set the allocations, sign once, and share a public page that proves every lock. Live on the Cardano test network.</p>
+            <OpenAppButton className="btn lg">Open the app</OpenAppButton>
           </section>
         </div>
       </main>
