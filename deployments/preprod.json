@@ -1,6 +1,6 @@
 {
   "network": "preprod",
-  "deployedAt": "2026-12-10T15:32:01.679Z",
+  "deployedAt": "2026-12-13T17:12:09.390Z",
   "settings": {
     "policyId": "4817e358738348976c2820c070827d6de535f580023368b745d55acb",
     "address": "addr_test1wpyp0c6cwwp539mv9qsvquyz04k72d04sqprx69hgh244jcrny6g0",
@@ -22,14 +22,14 @@
     {
       "name": "Long schedule (badge)",
       "ticker": "STEADY",
-      "policyId": "8dec00869bb309abe64c62726977a47f9a8d61216134d405ce545ef8",
-      "txHash": "070e6f76ef741ecd30cf7c35b1b2cf8ff2fb85906422ead584a6cb0e3ab22492"
+      "policyId": "de859d63e3253b3d48f385085379441f9b5cc502a1d4d7d0cea8785a",
+      "txHash": "c51717e1ed88e15bf9db279f4858f9a68d9561bb188fa700df25660d63682622"
     },
     {
       "name": "Short schedule (claim demo)",
       "ticker": "QUICK",
-      "policyId": "4daed914ac8c5f4d7dc37b8aa7416dde2e01d70d1dfe1c5eef1b4c08",
-      "txHash": "78acaa0620e6fefc1ad9c072a83549fc7b9470917fd30bd24fbcd6c2750977f2"
+      "policyId": "4d786263e66b47c98099aa77145403b1b4c3753b207f2f99ec0d9886",
+      "txHash": "260872767cceccf5f4b36b1f22326e4f8520bc3ea5611f27107963dd499aa0e5"
     }
   ]
 }

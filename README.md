@@ -14,20 +14,20 @@ Most rugs need no exploit: the team holds a large unlocked allocation and sells 
 
 | Page | What it does |
 | --- | --- |
-| `/dashboard` | Your wallet: what is locked for you, what you locked for others, what you can claim now. |
+| `/dashboard` | Your wallet: what is locked for you, what you locked for others, what you can claim now. Shows live locks before you connect. |
 | `/lock` | **Token lock.** Lock any native token (a dev wallet, the treasury, LP tokens) until a date. |
 | `/vesting` | **Vesting.** Cliff then linear release, up to 30 recipients per transaction, each with a label. |
 | `/airdrop` | **Airdrop.** Paste `address, amount` lines. Instant or vested claims, sent in batches of 30. |
-| `/launch` | **Mint with locks.** Mint a new token with team and advisor allocations locked in the same transaction. |
+| `/launch` | **Mint with locks.** Mint a new token with team and advisor allocations locked in the same transaction. Non-team allocations can be made tradable. |
 | `/launches` | **Tokens.** Every token minted here and every token with tokens in a Tranchflow lock. |
-| `/token/[policyId]` | **Token dashboard.** Every lock on a token from any locker: recipient, schedule, remaining, claimable, and a proof link and transaction per lock. Launches also get a verified-terms check and a badge. |
+| `/token/[policyId]` | **Token dashboard.** Every lock on a token from any locker: recipient, schedule, remaining, claimable, and a proof link and transaction per lock. Launches also get a verified-terms check, a badge, and redemption of any tradable tranche tokens. |
 | `/claim` | **Claim portal.** Recipients claim what has vested; a "withdraw everything now" button shows the contract refusing an early withdrawal. |
 
 The rules every lock follows, enforced by the ContractsLibrary vesting validator:
 
 - Nothing can be claimed before its schedule allows, by anyone, including the locker and Tranchflow.
 - Only the named recipient can claim, and only what has vested.
-- A year after a schedule ends (configurable per lock), the wallet that created it can recover what was never claimed. Each lock shows that date.
+- A year after a schedule ends (configurable per lock), the wallet that created it can recover what was never claimed. Each lock shows that date. Tradable allocations are the exception: nobody can recover them.
 - Each lock holds 2 ADA alongside the tokens, returned on its final claim.
 
 ## Deployed on preprod
@@ -37,15 +37,17 @@ The rules every lock follows, enforced by the ContractsLibrary vesting validator
 | --- | --- | --- |
 | Settings (contracts-library, typed) | policy `4817e358738348976c2820c070827d6de535f580023368b745d55acb` | [`addr_test1wpyp0c6cwwp539mv9qsvquyz04k72d04sqprx69hgh244jcrny6g0`](https://preprod.cexplorer.io/address/addr_test1wpyp0c6cwwp539mv9qsvquyz04k72d04sqprx69hgh244jcrny6g0) |
 | Linear vesting (contracts-library) | script hash `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cexplorer.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
-| `launch_token`: $STEADY, long schedule (badge) | policy [`8dec00869bb309abe64c62726977a47f9a8d61216134d405ce545ef8`](https://preprod.cexplorer.io/policy/8dec00869bb309abe64c62726977a47f9a8d61216134d405ce545ef8) | launch tx [`070e6f76ef741ecd…`](https://preprod.cexplorer.io/tx/070e6f76ef741ecd30cf7c35b1b2cf8ff2fb85906422ead584a6cb0e3ab22492) |
-| `launch_token`: $QUICK, short schedule (claim demo) | policy [`4daed914ac8c5f4d7dc37b8aa7416dde2e01d70d1dfe1c5eef1b4c08`](https://preprod.cexplorer.io/policy/4daed914ac8c5f4d7dc37b8aa7416dde2e01d70d1dfe1c5eef1b4c08) | launch tx [`78acaa0620e6fefc…`](https://preprod.cexplorer.io/tx/78acaa0620e6fefc1ad9c072a83549fc7b9470917fd30bd24fbcd6c2750977f2) |
+| `launch_token`: $STEADY, long schedule (badge) | policy [`de859d63e3253b3d48f385085379441f9b5cc502a1d4d7d0cea8785a`](https://preprod.cexplorer.io/policy/de859d63e3253b3d48f385085379441f9b5cc502a1d4d7d0cea8785a) | launch tx [`c51717e1ed88e15b…`](https://preprod.cexplorer.io/tx/c51717e1ed88e15bf9db279f4858f9a68d9561bb188fa700df25660d63682622) |
+| `launch_token`: $QUICK, short schedule (claim demo) | policy [`4d786263e66b47c98099aa77145403b1b4c3753b207f2f99ec0d9886`](https://preprod.cexplorer.io/policy/4d786263e66b47c98099aa77145403b1b4c3753b207f2f99ec0d9886) | launch tx [`260872767cceccf5…`](https://preprod.cexplorer.io/tx/260872767cceccf5f4b36b1f22326e4f8520bc3ea5611f27107963dd499aa0e5) |
 
-Deployed 2026-12-10T15:32:01.679Z on preprod.
+Deployed 2026-12-13T17:12:09.390Z on preprod.
 <!-- DEPLOYMENTS:END -->
+
+The tranche redeem script `ae67a79c70fa880056a4fc73aae9c2e6e70450d50421674a688cc818` is [registered on preprod](https://preprod.cexplorer.io/tx/51174c8eb3a7c005dd799faf7546c0713bf42c4352fb9874edfe5b4f9d1d56f5), so tradable allocations can be redeemed. Tokens launched before 13 December 2026 used the previous version of `launch_token` and still verify.
 
 ## Run it
 
-Requirements: [just](https://github.com/casey/just), Node 20+, [Aiken](https://aiken-lang.org) v1.1.x, and for the end-to-end tests [Yaci DevKit](https://github.com/bloxbean/yaci-devkit) (`npm i -g @bloxbean/yaci-devkit`) with Docker.
+Requirements: [just](https://github.com/casey/just), Node 22+, [Aiken](https://aiken-lang.org) v1.1.x, and for the end-to-end tests [Yaci DevKit](https://github.com/bloxbean/yaci-devkit) (`npm i -g @bloxbean/yaci-devkit`) with Docker.
 
 ```bash
 just build       # Aiken validators and blueprint, then the off-chain library
@@ -71,7 +73,7 @@ Put a throwaway, funded preprod wallet in `off-chain/.env.local` (gitignored):
 MNEMONIC="word1 word2 ... word24"
 ```
 
-then `just deploy`. It launches the Settings instance (100 ADA launch fee) and two demo tokens, and writes the table above, `deployments/preprod.json` and `app/src/config/deployments.json`. It reads the chain through Koios unless `KOIOS_API_KEY`, `BLOCKFROST_PROJECT_ID` or `DEMETER_API_KEY` is set.
+then `just deploy`. It launches the Settings instance (100 ADA launch fee) and two demo tokens, and writes the table above, `deployments/preprod.json` and `app/src/config/deployments.json`. It reads the chain through Koios unless `KOIOS_API_KEY`, `BLOCKFROST_PROJECT_ID` or `DEMETER_API_KEY` is set. On a network where the redeem script is not registered yet, also run `npx tsx src/cli.ts register-redeem` once from `off-chain/`.
 
 ## How it works
 
@@ -91,7 +93,7 @@ One transaction:
 `launch_token` (`on-chain/validators/launch.ak`) checks, on mint:
 
 1. the seed UTxO is spent (one-shot: no more can ever be minted);
-2. exactly `supply` of exactly one asset name is minted;
+2. exactly `supply` of the token is minted, plus the matching tranche tokens for any tradable allocation, and nothing else;
 3. the Settings datum is read from a reference input and the fee is paid to its fee key;
 4. the transaction's validity ends before every allocation's start, so nothing is already vesting;
 5. every allocation is well formed (start < end < recovery, positive amount, sum ≤ supply);
@@ -106,6 +108,8 @@ A launch allocation can be marked **tradable** (never a team one). It is locked 
 ### Reading the chain
 
 Every figure in the app is read from the chain on the server. `off-chain/src/koios.ts` extends MeshJS's `KoiosProvider` and answers the few indexer lookups the app makes (latest block, transaction info and metadata, asset info) from Koios endpoints, so the same code runs on Koios, Blockfrost or a local Yaci devnet.
+
+Koios's free tier limits bursts of requests, so pages share their reads for a few seconds, send at most five record lookups at a time per server instance, and retry when the indexer is busy. Transactions are always built from fresh data.
 
 ## Repository
 
@@ -125,12 +129,13 @@ spec/          Protocol notes
 ### What we reused and what we wrote
 
 - **Reused, unmodified:** the ContractsLibrary linear vesting and Settings validators ([contracts-library](https://github.com/input-output-hk/contracts-library) v0.2.0, and its MeshJS bindings `@contracts-library/meshjs` 0.2.0); the cardano-init scaffold (Justfiles, devnet wiring).
-- **Ours:** the `launch_token` minting policy and its tests, the Settings datum for the launch fee, all transaction builders (locks, vesting, airdrops, launches, claims), the terms-in-metadata scheme and policy id verification, the lock records, the Koios provider, the tests, and the web app.
+- **Ours:** the `launch_token` minting policy and the `tranche_redeem` script with their tests, the Settings datum for the launch fee, all transaction builders (locks, vesting, airdrops, launches, claims), the terms-in-metadata scheme and policy id verification, the lock records, the Koios provider, the tests, and the web app.
+- **Design:** the web app follows the author's own [Punnet](https://github.com/fozagtx/punnet). Its hero panels and product cards are modelled on [VengeanceUI](https://github.com/Ashutoshx7/VengeanceUI) (MIT).
 
 ### Tests
 
-- **Aiken (26):** an honest launch passes; each rule above fails on its own (missing seed, wrong supply, extra asset, fee missing, short or to the wrong key, no or late validity bound, missing lock, wrong datum, wrong amount, extra token in a lock, one output reused for two allocations, bad schedules, over-allocation, minting during burn, …).
-- **Off-chain unit:** schedule maths, badge rule, policy id stability, metadata round trip, datum decoding, Settings fee encoding; lock schedules (a date lock releases nothing before its date and everything at it; cliff then linear), lock validation, datums, batching, lock records and recipient CSV parsing; the Koios translation of each indexer lookup.
+- **Aiken (69):** an honest launch passes; each rule above fails on its own (missing seed, wrong supply, extra asset, fee missing, short or to the wrong key, no or late validity bound, missing lock, wrong datum, wrong amount, extra token in a lock, one output reused for two allocations, bad schedules, over-allocation, minting during burn, …). For tranche tokens: redeeming without the exact burn, with another day's token or into the wrong place fails, and one burn cannot cover two locks.
+- **Off-chain unit (46):** schedule maths, badge rule, policy id stability, metadata round trip, datum decoding, Settings fee encoding; lock schedules (a date lock releases nothing before its date and everything at it; cliff then linear), lock validation, datums, batching, lock records and recipient CSV parsing; the Koios translation of each indexer lookup.
 - **Devnet end to end:** Settings launch; a launch without the fee is rejected; honest launch; early, mid-schedule, wrong-beneficiary and tampered-datum withdrawals rejected by the node; partial and full claims; recovery rejected before its time and for anyone but the locker, then accepted; and locks on an existing token: one transaction locks a date lock and a vesting schedule for a recipient, each with its exact datum and the 7415 record (policy and asset name stored separately, so every metadata string fits in 64 bytes), an early withdrawal is rejected, and after the unlock date the recipient claims it in full.
 
 ## Team
