@@ -26,7 +26,7 @@ type Row = {
 /** Monthly tranches a vesting length makes (mirrors trancheCount off-chain). */
 const trancheCount = (ms: number) => (ms > 0 ? Math.max(1, Math.round(ms / UNITS.months)) : 1);
 
-const COLORS = ["#15171c", "#4a5160", "#7d8494", "#a9aebb"];
+const COLORS = ["#FFC81E", "#111110", "#1F8A4C", "#8A867C"];
 
 const blank = (label: string, percent: string, cliff: string, vest: string): Row => ({
   label,
@@ -146,7 +146,7 @@ export function LaunchWizard() {
   }
 
   return (
-    <div className="layout-wizard" style={{ marginTop: 24 }}>
+    <div className="layout-wizard">
       <div>
         <div className="card">
           <div className="row two">
@@ -273,7 +273,7 @@ export function LaunchWizard() {
                 return (
                   <tr key={i}>
                     <td>
-                      <i style={{ display: "inline-block", width: 10, height: 10, background: COLORS[i], borderRadius: 2, marginRight: 8 }} />
+                      <i style={{ display: "inline-block", width: 10, height: 10, background: COLORS[i], borderRadius: 3, marginRight: 8 }} />
                       {r.label || `Allocation ${i + 1}`}
                     </td>
                     <td className="mono">{bps > 0 ? amount((supplyBig * BigInt(bps)) / 10000n) : "-"}</td>
@@ -332,7 +332,7 @@ export function LaunchWizard() {
 
 function UnitSelect({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
   return (
-    <select className="input" style={{ height: 32 }} value={value} onChange={(e) => onChange(e.target.value as Unit)}>
+    <select className="input"  value={value} onChange={(e) => onChange(e.target.value as Unit)}>
       <option value="minutes">minutes</option>
       <option value="days">days</option>
       <option value="months">months</option>

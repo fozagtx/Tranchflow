@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import { Catalog } from "@/components/Catalog";
+import { LockedTokensTable } from "@/components/LockedTokensTable";
 import { catalog, lockedTokens } from "@/lib/server";
-import { amount, date, short } from "@/lib/format";
 import type { LaunchView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -68,47 +68,12 @@ export default async function Home() {
       <Catalog launches={launches} linkTx={!!process.env.INDEXER_URL} />
 
       <h2 className="section-title">All locked tokens</h2>
-      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-        {locked.length === 0 ? (
-          <p className="muted" style={{ padding: "24px", margin: 0 }}>Nothing is locked yet.</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Token</th>
-                <th>Still locked</th>
-                <th>Locks</th>
-                <th>Recipients</th>
-                <th>Next unlock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {locked.map((t) => {
-                const launch = launches.find((l) => l.policyId === t.policyId);
-                const href = `/token/${t.policyId}${launch && process.env.INDEXER_URL ? `?tx=${launch.launchTx}` : ""}`;
-                return (
-                  <tr key={t.policyId}>
-                    <td>
-                      <Link href={href} className="token-cell">
-                        <span className="avatar">{t.ticker.slice(0, 2)}</span>
-                        <span>
-                          <b>${t.ticker}</b>
-                          {launch && <span className="badge" style={{ marginLeft: 8 }}>Minted here</span>}
-                          <span className="sub mono">{short(t.policyId, 6)}</span>
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="mono">{amount(t.remaining)}</td>
-                    <td className="mono">{t.locks}</td>
-                    <td className="mono">{t.recipients}</td>
-                    <td className="mono small">{t.nextUnlock ? date(t.nextUnlock) : "All unlocked"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <LockedTokensTable
+        tokens={locked.map((t) => {
+          const launch = launches.find((l) => l.policyId === t.policyId);
+          return { ...t, mintedHere: !!launch, hint: process.env.INDEXER_URL ? launch?.launchTx : undefined };
+        })}
+      />
     </>
   );
 }

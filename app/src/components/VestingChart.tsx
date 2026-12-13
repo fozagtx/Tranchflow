@@ -26,32 +26,32 @@ export function VestingChart({ launchedAt, startTime, endTime, amount, released,
 
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Vesting schedule">
-      <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" />
+      <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--outline)" />
       <line x1={pad.l} x2={W - pad.r} y1={y(1)} y2={y(1)} stroke="var(--line)" strokeDasharray="3 4" />
       {/* vested area up to now */}
       <polygon
         points={`${x(startTime)},${y(0)} ${nowX},${y(vestedNow)} ${nowX},${y(0)}`}
-        fill="var(--green-soft)"
+        fill="var(--yellow)"
         opacity={now > startTime ? 1 : 0}
       />
       <polyline
         points={`${x(t0)},${y(0)} ${x(startTime)},${y(0)} ${x(endTime)},${y(1)} ${x(t1)},${y(1)}`}
         fill="none"
         stroke="var(--ink)"
-        strokeWidth={2}
+        strokeWidth={2.5}
       />
       {frac > 0 && (
         <line x1={pad.l} x2={W - pad.r} y1={y(frac)} y2={y(frac)} stroke="var(--released)" strokeDasharray="2 3" />
       )}
       <line x1={nowX} x2={nowX} y1={pad.t - 6} y2={y(0)} stroke="var(--green)" strokeWidth={1.5} />
-      <text x={nowX + 4} y={pad.t} fontSize="11" fill="var(--green)" fontFamily="var(--mono)">
+      <text x={nowX + 4} y={pad.t} fontSize="11" fill="var(--green)">
         now
       </text>
       <circle cx={x(startTime)} cy={y(0)} r={3} fill="var(--ink)" />
-      <text x={pad.l} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)" textAnchor="start">
+      <text x={pad.l} y={H - 8} fontSize="10.5" fill="var(--muted)" textAnchor="start">
         launch
       </text>
-      <text x={W - pad.r} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)" textAnchor="end">
+      <text x={W - pad.r} y={H - 8} fontSize="10.5" fill="var(--muted)" textAnchor="end">
         fully vested {date(endTime).split(",")[0]}
       </text>
     </svg>

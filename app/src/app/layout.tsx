@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Funnel_Display, Inter } from "next/font/google";
 import { WalletProvider } from "@/lib/wallet";
 
 import "./globals.css";
 
-const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const display = Instrument_Serif({ variable: "--font-display", weight: "400", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const funnel = Funnel_Display({ variable: "--font-funnel", weight: "600", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Tranchflow",
@@ -15,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable}`}>
+    <html lang="en" className={`${inter.variable} ${funnel.variable}`}>
       <body>
         <WalletProvider>{children}</WalletProvider>
       </body>

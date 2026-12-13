@@ -30,7 +30,7 @@ export function SupplyBar({
           Left the lock (claimed) <b className="mono">{w(released)}</b>
         </span>
         <span>
-          <i style={{ background: "var(--unlocked)", border: "1px solid var(--line-strong)" }} />
+          <i style={{ background: "var(--unlocked)" }} />
           Never locked <b className="mono">{w(unlocked)}</b>
         </span>
       </div>

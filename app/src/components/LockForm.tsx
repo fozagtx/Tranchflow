@@ -183,12 +183,12 @@ export function LockForm({ kind }: { kind: FormKind }) {
         </div>
 
         <div className="card">
-          <h3 style={{ margin: "0 0 14px", fontSize: 16 }}>{kind === "airdrop" ? "Recipients" : kind === "lock" ? "Amount" : "Recipients"}</h3>
+          <h3 style={{ margin: "0 0 16px" }}>{kind === "airdrop" ? "Recipients" : kind === "lock" ? "Amount" : "Recipients"}</h3>
           {kind === "airdrop" ? (
             <div className="field">
               <textarea
                 className="input mono"
-                style={{ height: 180, padding: 14, borderRadius: 13, resize: "vertical" }}
+                style={{ height: 180, padding: 14, resize: "vertical" }}
                 placeholder={"address, amount\naddr_test1qz…, 5000\naddr_test1qy…, 1200"}
                 value={csv}
                 onChange={(e) => setCsv(e.target.value)}
@@ -226,7 +226,7 @@ export function LockForm({ kind }: { kind: FormKind }) {
                       {kind === "lock" && token && (
                         <button
                           className="btn ghost sm"
-                          style={{ height: 44 }}
+                          style={{ height: 48 }}
                           onClick={() => setRows([{ ...r, amount: token.quantity }])}
                         >
                           Max
@@ -261,7 +261,7 @@ export function LockForm({ kind }: { kind: FormKind }) {
         </div>
 
         <div className="card">
-          <h3 style={{ margin: "0 0 14px", fontSize: 16 }}>Schedule</h3>
+          <h3 style={{ margin: "0 0 16px" }}>Schedule</h3>
           {kind === "lock" && (
             <div className="field">
               <label>Unlock date</label>
@@ -335,9 +335,7 @@ export function LockForm({ kind }: { kind: FormKind }) {
 
       <div className="sticky">
         <div className="card">
-          <p className="eyebrow" style={{ marginBottom: 10 }}>
-            Summary
-          </p>
+          <h3 style={{ margin: "0 0 8px" }}>Summary</h3>
           <dl className="kv" style={{ borderTop: 0, paddingTop: 0, marginTop: 0 }}>
             <dt>Token</dt>
             <dd>{token?.name ?? "–"}</dd>

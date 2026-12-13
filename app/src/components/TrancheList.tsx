@@ -35,8 +35,8 @@ export function TrancheList({ tranches, now }: { tranches: TrancheView[]; now: n
   }
 
   return (
-    <div className="card">
-      <p className="small muted" style={{ marginTop: 0 }}>
+    <div className="card table-card">
+      <p className="muted" style={{ margin: 0, padding: 24 }}>
         Each tranche token is an ordinary native token you can hold, send or trade. From its unlock day, anyone holding it
         can burn it 1:1 for the real tokens locked behind it. Before that day the locks release nothing.
       </p>
@@ -62,6 +62,8 @@ export function TrancheList({ tranches, now }: { tranches: TrancheView[]; now: n
                   {open ? (
                     <div style={{ display: "flex", gap: 8 }}>
                       <input
+                        className="input"
+                        aria-label={`Amount of ${t.name}`}
                         inputMode="numeric"
                         placeholder="Amount"
                         value={amounts[t.unit] ?? ""}

@@ -1,20 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
-import { Mark } from "@/components/Mark";
+import { Icon, type IconName } from "@/components/Icon";
 import { amount, date, short } from "@/lib/format";
 import type { LockRow } from "@/lib/types";
 import { useWallet } from "@/lib/wallet";
 
 type Data = { incoming: LockRow[]; created: LockRow[]; now: number };
 
-const ACTIONS = [
-  { href: "/lock", tag: "LOCK", title: "Lock tokens", body: "Hold a dev wallet, treasury or LP tokens until a date." },
-  { href: "/vesting", tag: "VEST", title: "Create vesting", body: "Cliff then linear release for a team or investors." },
-  { href: "/airdrop", tag: "DROP", title: "Send an airdrop", body: "Paste wallets and amounts; each one claims." },
-  { href: "/launch", tag: "MINT", title: "Mint a token", body: "New token with its team allocation locked at mint." },
+const ACTIONS: { href: string; icon: IconName; title: string; body: string }[] = [
+  { href: "/lock", icon: "lock", title: "Lock tokens", body: "Hold them until a date" },
+  { href: "/vesting", icon: "vest", title: "Create vesting", body: "Pay a team bit by bit" },
+  { href: "/airdrop", icon: "drop", title: "Send an airdrop", body: "Paste wallets and amounts" },
+  { href: "/launch", icon: "mint", title: "Mint a token", body: "Team share locked at mint" },
 ];
 
 const KIND: Record<LockRow["kind"], string> = {
@@ -24,33 +24,6 @@ const KIND: Record<LockRow["kind"], string> = {
   airdrop: "Airdrop",
   payment: "Payment",
 };
-
-const fraction = (l: LockRow) => (BigInt(l.total) === 0n ? 0 : Number((BigInt(l.vested) * 10000n) / BigInt(l.total)) / 10000);
-
-function Ring({ value, label }: { value: number; label: string }) {
-  const r = 58;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="ring">
-      <svg width="140" height="140" viewBox="0 0 140 140" aria-hidden>
-        <circle cx="70" cy="70" r={r} stroke="var(--unlocked)" strokeWidth="10" fill="none" />
-        <circle
-          cx="70"
-          cy="70"
-          r={r}
-          stroke="var(--green)"
-          strokeWidth="10"
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${c * value} ${c}`}
-          transform="rotate(-90 70 70)"
-        />
-      </svg>
-      <div className="ring-value mono">{Math.round(value * 100)}%</div>
-      <span className="pill good">{label}</span>
-    </div>
-  );
-}
 
 function Status({ l, now }: { l: LockRow; now: number }) {
   const isDate = l.endTime - l.startTime <= 1000;
@@ -62,13 +35,13 @@ function Status({ l, now }: { l: LockRow; now: number }) {
 function LockList({ rows, now, mode }: { rows: LockRow[]; now: number; mode: "incoming" | "created" }) {
   if (rows.length === 0) {
     return (
-      <p className="muted small" style={{ margin: "6px 4px" }}>
+      <p className="card dash-empty">
         {mode === "incoming" ? "Nothing is locked for this wallet yet." : "You have not locked anything yet."}
       </p>
     );
   }
   return (
-    <div>
+    <div className="card table-card">
       {rows.slice(0, 8).map((l) => (
         <Link
           key={`${l.txHash}-${l.outputIndex}`}
@@ -91,17 +64,20 @@ function LockList({ rows, now, mode }: { rows: LockRow[]; now: number; mode: "in
           </span>
         </Link>
       ))}
-      {rows.length > 8 && <p className="muted small" style={{ margin: "8px 4px 0" }}>And {rows.length - 8} more.</p>}
+      {rows.length > 8 && <p className="dash-empty">And {rows.length - 8} more.</p>}
     </div>
   );
 }
 
-export function Dashboard() {
+/** `children` is the public table of locked tokens, shown with or without a wallet. */
+export function Dashboard({ children }: { children: ReactNode }) {
   const { connected, openPicker } = useWallet();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setData(null);
+    setError(null);
     if (!connected?.keyHash) return;
     try {
       const res = await fetch(`/api/dashboard?key=${connected.keyHash}`);
@@ -117,128 +93,129 @@ export function Dashboard() {
     void load();
   }, [load]);
 
-  if (!connected) {
-    return (
-      <div style={{ paddingTop: 36 }}>
-        <div className="card dash-hero rise">
-          <div>
-            <h1 className="dash-title">
-              Your tokens, <span className="fade">released on schedule.</span>
-            </h1>
-            <p className="muted" style={{ maxWidth: 460, margin: "12px 0 24px" }}>
-              Connect a Cardano wallet set to preprod to see what is locked for you, what you have locked for others,
-              and what you can claim now.
-            </p>
-            <button className="btn" onClick={() => openPicker()}>
-              Connect wallet
-            </button>
-          </div>
-          <div className="dash-mark" aria-hidden>
-            <Mark size={120} />
-          </div>
-        </div>
-        <ActionGrid />
-      </div>
-    );
-  }
-
-  const now = data?.now ?? Date.now();
+  const now = data?.now ?? 0;
   const incoming = data?.incoming ?? [];
   const created = data?.created ?? [];
   const claimable = incoming.filter((l) => BigInt(l.claimable) > 0n);
   const upcoming = [...incoming, ...created]
     .filter((l) => l.endTime > now)
     .map((l) => (l.startTime > now ? l.startTime : l.endTime));
-  const avgVested = incoming.length ? incoming.reduce((s, l) => s + fraction(l), 0) / incoming.length : 0;
+  const figure = (value: number | string) => (data ? value : "–");
+  const noKey = connected && !connected.keyHash;
+  const waiting = noKey ? "This wallet can't hold locks." : error ? "Your locks can't be read right now." : "Reading the chain…";
 
   return (
-    <div style={{ paddingTop: 36 }}>
-      <div className="card dash-hero rise">
-        <div style={{ minWidth: 0 }}>
-          <p className="eyebrow">Claimable now</p>
-          <div className="dash-big">
-            {claimable.length === 0 ? (
+    <>
+      <header className="page-head">
+        <h1>Your tokens</h1>
+      </header>
+
+      <section aria-label="Your locks at a glance" className="stats" style={{ marginTop: 0 }}>
+        <Figure label="Ready to claim" value={figure(claimable.length)} note={claimable.length === 1 ? "lock" : "locks"} />
+        <Figure label="Locked for you" value={figure(incoming.length)} note="you can claim these on schedule" />
+        <Figure label="Locked by you" value={figure(created.length)} note="for other people, or your later self" />
+        <Figure
+          label="Next unlock"
+          value={figure(upcoming.length ? date(Math.min(...upcoming)).split(",")[0]! : "None")}
+          note={connected ? "across all your locks" : "connect a wallet to see yours"}
+        />
+      </section>
+
+      <div className="dash-cols">
+        <section>
+          <div className="dash-head">
+            <h2>Your wallet</h2>
+          </div>
+          <div className="card dash-wallet">
+            {!connected ? (
               <>
-                Nothing <span className="fade">yet</span>
+                <p className="muted" style={{ margin: "0 0 20px", fontSize: 17 }}>
+                  Connect a Cardano wallet set to preprod to see what is locked for you and what you can claim.
+                </p>
+                <button className="btn" onClick={() => openPicker()}>
+                  <Icon name="wallet" size={18} /> Connect wallet
+                </button>
               </>
+            ) : noKey ? (
+              <p className="muted" style={{ margin: 0 }}>
+                This wallet&apos;s address has no payment key, so nothing can be locked for it. Try another wallet.
+              </p>
             ) : (
               <>
-                {claimable.length} <span className="fade">lock{claimable.length === 1 ? "" : "s"} ready</span>
+                <span className="muted small">Ready to claim</span>
+                <p className="dash-big">
+                  {data ? (claimable.length ? `${claimable.length} lock${claimable.length === 1 ? "" : "s"}` : "Nothing yet") : "–"}
+                </p>
+                <dl className="kv">
+                  <dt>Wallet</dt>
+                  <dd>{connected.name}</dd>
+                  <dt>Key</dt>
+                  <dd>{short(connected.keyHash!, 6)}</dd>
+                  <dt>Tokens involved</dt>
+                  <dd>{figure(new Set([...incoming, ...created].map((l) => l.unit)).size)}</dd>
+                </dl>
+                <Link href="/claim" className={claimable.length ? "btn" : "btn ghost"}>
+                  {claimable.length ? "Claim now" : "Open claims"}
+                </Link>
               </>
             )}
           </div>
-          <p className="mono small muted" style={{ margin: "6px 0 22px", overflowWrap: "anywhere" }}>
-            {connected.name} · {short(connected.keyHash ?? connected.changeAddress, 8)}
-          </p>
-          <div className="dash-metrics">
-            <div>
-              <span>Locked for you</span>
-              <b className="mono">{incoming.length}</b>
-            </div>
-            <div>
-              <span>Locked by you</span>
-              <b className="mono">{created.length}</b>
-            </div>
-            <div>
-              <span>Tokens involved</span>
-              <b className="mono">{new Set([...incoming, ...created].map((l) => l.unit)).size}</b>
-            </div>
-            <div>
-              <span>Next unlock</span>
-              <b className="mono">{upcoming.length ? date(Math.min(...upcoming)).split(",")[0] : "–"}</b>
-            </div>
+          <div className="dash-head">
+            <h2>Start something</h2>
           </div>
-          {claimable.length > 0 && (
-            <Link href="/claim" className="btn" style={{ marginTop: 22 }}>
-              Claim now
-            </Link>
+          <ul className="dash-actions">
+            {ACTIONS.map((a) => (
+              <li key={a.href}>
+                <Link href={a.href} className="dash-action">
+                  <span className="dash-icon">
+                    <Icon name={a.icon} />
+                  </span>
+                  <span>
+                    <b>{a.title}</b>
+                    <span className="muted small">{a.body}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          {error && (
+            <p className="error" role="alert" style={{ marginTop: 0 }}>
+              {error}
+            </p>
           )}
-        </div>
-        <div className="dash-side">
-          <Ring value={avgVested} label="Average vested" />
-        </div>
-      </div>
-
-      <ActionGrid />
-
-      {error && <p className="error">{error}</p>}
-      <div className="dash-cols">
-        <section className="card">
+          {connected && (
+            <>
+              <div className="dash-head">
+                <h2>Locked for you</h2>
+                <Link href="/claim">Claim</Link>
+              </div>
+              {data ? <LockList rows={incoming} now={now} mode="incoming" /> : <p className="card dash-empty">{waiting}</p>}
+              <div className="dash-head">
+                <h2>Locked by you</h2>
+              </div>
+              {data ? <LockList rows={created} now={now} mode="created" /> : <p className="card dash-empty">{waiting}</p>}
+            </>
+          )}
           <div className="dash-head">
-            <h2>Locked for you</h2>
-            <Link href="/claim" className="small muted">
-              Claim →
-            </Link>
+            <h2>Everything locked on Tranchflow</h2>
+            <Link href="/launches">See all</Link>
           </div>
-          {data ? <LockList rows={incoming} now={now} mode="incoming" /> : <p className="muted small">Reading the chain…</p>}
-        </section>
-        <section className="card">
-          <div className="dash-head">
-            <h2>Locked by you</h2>
-            <Link href="/launches" className="small muted">
-              All tokens →
-            </Link>
-          </div>
-          {data ? <LockList rows={created} now={now} mode="created" /> : <p className="muted small">Reading the chain…</p>}
+          {children}
         </section>
       </div>
-    </div>
+    </>
   );
 }
 
-function ActionGrid() {
+function Figure({ label, value, note }: { label: string; value: number | string; note: string }) {
   return (
-    <div className="dash-actions">
-      {ACTIONS.map((a, i) => (
-        <Link key={a.href} href={a.href} className="dash-action rise" style={{ animationDelay: `${80 + i * 60}ms` }}>
-          <span className="dash-tag">{a.tag}</span>
-          <b>{a.title}</b>
-          <span className="muted small">{a.body}</span>
-          <span className="dash-arrow" aria-hidden>
-            →
-          </span>
-        </Link>
-      ))}
+    <div className="stat">
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
+      <div className="sub">{note}</div>
     </div>
   );
 }

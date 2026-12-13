@@ -119,9 +119,72 @@ export function badgeThresholds() {
   };
 }
 
-async function tryGet(path: string): Promise<any | null> {
+// ---------- Shared reads ----------
+// One page can need the same record dozens of times (every token reads the
+// whole vesting address). Reads for display are shared for a few seconds and
+// limited in parallel, so the public indexers do not rate limit us. Code that
+// builds transactions must not use these: it reads the provider directly.
+
+const shared = new Map<string, { at: number; value: Promise<any> }>();
+
+function share<T>(key: string, ttlMs: number, read: () => Promise<T>): Promise<T> {
+  const hit = shared.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+  if (shared.size > 2000) shared.clear();
+  const entry = { at: Date.now(), value: read() };
+  shared.set(key, entry);
+  // Failures (including "not found yet") are never remembered.
+  entry.value.catch(() => {
+    if (shared.get(key) === entry) shared.delete(key);
+  });
+  return entry.value;
+}
+
+const MAX_PARALLEL = 5;
+let running = 0;
+const queue: (() => void)[] = [];
+
+async function limited<T>(read: () => Promise<T>): Promise<T> {
+  if (running >= MAX_PARALLEL) await new Promise<void>((go) => queue.push(go));
+  else running++;
   try {
-    return await (await chain()).provider.get(path);
+    return await read();
+  } finally {
+    // Hand the slot to the next reader, or free it.
+    const next = queue.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
+/** Every UTxO at the vesting script, at most 15 seconds old. For display only. */
+async function vestingUtxos() {
+  const c = await chain();
+  return share("vesting", 15_000, () => c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId)));
+}
+
+/** Chain time, at most 10 seconds old. For display only. */
+const displayNow = () => share("now", 10_000, chainNow);
+
+const BACKOFF_MS = [1_000, 2_500, 5_000];
+
+/** An indexer record, or null when it is missing or cannot be read. */
+async function tryGet(path: string): Promise<any | null> {
+  const read = async (attempt = 0): Promise<any> => {
+    try {
+      return await (await chain()).provider.get(path);
+    } catch (e) {
+      const wait = BACKOFF_MS[attempt];
+      // Retry only when the indexer is busy; a missing record is an answer.
+      if (wait === undefined || !/HTTP (429|5\d\d)/.test(String(e))) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+      return read(attempt + 1);
+    }
+  };
+  // A confirmed transaction never changes; balances and supplies do.
+  const ttl = path.startsWith("txs/") ? 600_000 : 30_000;
+  try {
+    return await share(path, ttl, () => limited(() => read()));
   } catch {
     return null;
   }
@@ -205,10 +268,17 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
     };
   }
 
-  const now = await chainNow();
+  const now = await displayNow();
   const tx = await tryGet(`txs/${launchTx}`);
   const launchedAt = tx?.block_time ? Number(tx.block_time) * 1000 : published.blockTime;
-  const locks = await fetchLocks(c.provider, unit, c.networkId);
+  const locks = await fetchLocks(
+    {
+      fetchAddressUTxOs: async (_address: string, asset?: string) =>
+        (await vestingUtxos()).filter((u) => u.output.amount.some((a) => a.unit === asset)),
+    } as unknown as ChainProvider,
+    unit,
+    c.networkId,
+  );
   const states = allocationStates(terms, policyId, locks, now);
   const sum = (f: (s: (typeof states)[number]) => bigint) => states.reduce((t, s) => t + f(s), 0n);
   const committed = sum((s) => s.amount);
@@ -362,8 +432,7 @@ export async function catalog(limit = 40): Promise<LaunchView[]> {
       }
     }
   } else {
-    const c = await chain();
-    const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+      const utxos = await vestingUtxos();
     for (const utxo of utxos) {
       if (!utxo.output.plutusData) continue;
       try {
@@ -390,9 +459,8 @@ export async function catalog(limit = 40): Promise<LaunchView[]> {
 
 /** Every vesting position whose beneficiary is `keyHash`, across launches. */
 export async function positionsOf(keyHash: string): Promise<Position[]> {
-  const c = await chain();
-  const now = await chainNow();
-  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const now = await displayNow();
+  const utxos = await vestingUtxos();
   const verified = new Map<string, Promise<TrustResult>>();
   const out: Position[] = [];
   for (const utxo of utxos) {
@@ -501,9 +569,8 @@ function lockRecordOf(txHash: string): Promise<LockRecord | null> {
  * lock transaction's own metadata.
  */
 export async function locksOfPolicy(policyId: string, launchTx?: string): Promise<LockRow[]> {
-  const c = await chain();
-  const now = await chainNow();
-  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const now = await displayNow();
+  const utxos = await vestingUtxos();
   const rows: LockRow[] = [];
   for (const utxo of utxos) {
     if (!utxo.output.plutusData) continue;
@@ -556,9 +623,8 @@ export async function txConfirmed(txHash: string): Promise<boolean> {
 export async function lockedTokens(): Promise<
   { policyId: string; ticker: string; locks: number; recipients: number; remaining: string; nextUnlock: number | null; lastEnd: number }[]
 > {
-  const c = await chain();
-  const now = await chainNow();
-  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const now = await displayNow();
+  const utxos = await vestingUtxos();
   const groups = new Map<string, { ticker: string; locks: number; who: Set<string>; remaining: bigint; next: number[]; lastEnd: number }>();
   for (const utxo of utxos) {
     if (!utxo.output.plutusData) continue;
@@ -595,9 +661,8 @@ export async function lockedTokens(): Promise<
 
 /** Locks where `keyHash` is the recipient or the locker, for the wallet dashboard. */
 export async function locksOfKey(keyHash: string): Promise<{ incoming: LockRow[]; created: LockRow[]; now: number }> {
-  const c = await chain();
-  const now = await chainNow();
-  const utxos = await c.provider.fetchAddressUTxOs(vestingScriptAddress(c.networkId));
+  const now = await displayNow();
+  const utxos = await vestingUtxos();
   const incoming: LockRow[] = [];
   const created: LockRow[] = [];
   for (const utxo of utxos) {

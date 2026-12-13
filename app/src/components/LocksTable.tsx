@@ -12,7 +12,7 @@ const KIND: Record<LockRow["kind"], string> = {
 /** Every lock on a token, each row linkable as a proof (#lock-<tx>-<index>). */
 export function LocksTable({ locks, now }: { locks: LockRow[]; now: number }) {
   return (
-    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+    <div className="card table-card">
       <table className="table">
         <thead>
           <tr>
@@ -32,14 +32,14 @@ export function LocksTable({ locks, now }: { locks: LockRow[]; now: number }) {
               <tr key={id} id={id}>
                 <td>
                   <b>{l.name || KIND[l.kind]}</b>
-                  <span className="sub mono" style={{ display: "block", fontSize: 11.5, color: "var(--ink-3)" }}>
+                  <span className="sub mono" style={{ display: "block", fontSize: 14 }}>
                     {KIND[l.kind]}
                   </span>
                 </td>
                 <td className="mono small">{short(l.beneficiary, 6)}</td>
                 <td className="mono">
                   {amount(l.remaining)}
-                  <span className="sub" style={{ display: "block", fontSize: 11.5, color: "var(--ink-3)" }}>
+                  <span className="sub" style={{ display: "block", fontSize: 14 }}>
                     of {amount(l.total)}
                   </span>
                 </td>

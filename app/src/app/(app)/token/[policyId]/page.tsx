@@ -29,7 +29,7 @@ export default async function TrustPage({
     result = await readLaunch(policyId.toLowerCase(), tx?.toLowerCase());
   } catch (e) {
     return (
-      <div className="verdict wait" style={{ marginTop: 40 }}>
+      <div className="verdict wait">
         <span className="verdict-icon">!</span>
         <div>
           <h1>Could not read the chain</h1>
@@ -51,7 +51,7 @@ export default async function TrustPage({
 
   if (result.status === "not-found") {
     return (
-      <div style={{ marginTop: 40 }}>
+      <div>
         <div className="verdict wait">
           <span className="verdict-icon">…</span>
           <div>
@@ -68,7 +68,7 @@ export default async function TrustPage({
 
   if (result.status === "not-ours") {
     return (
-      <div style={{ marginTop: 40 }}>
+      <div>
         <div className="verdict bad">
           <span className="verdict-icon">✗</span>
           <div>
@@ -103,7 +103,7 @@ function LockedToken({ policyId, locks, now }: { policyId: string; locks: LockRo
   const lastEnd = Math.max(...locks.map((l) => l.endTime));
   const ticker = locks[0]!.ticker;
   return (
-    <div style={{ marginTop: 40 }}>
+    <div>
       <div className="verdict ok">
         <span className="verdict-icon">✓</span>
         <div>
@@ -134,7 +134,7 @@ function LockedToken({ policyId, locks, now }: { policyId: string; locks: LockRo
         </div>
         <div className="stat">
           <div className="label">Next unlock</div>
-          <div className="value" style={{ fontSize: 18 }}>{upcoming.length ? date(Math.min(...upcoming)).split(",")[0] : "–"}</div>
+          <div className="value">{upcoming.length ? date(Math.min(...upcoming)).split(",")[0] : "–"}</div>
           <div className="sub">{upcoming.length ? date(Math.min(...upcoming)).split(", ")[1] : "all unlocked"}</div>
         </div>
       </div>
@@ -153,7 +153,7 @@ function Verified({ view }: { view: LaunchView }) {
   const lastEnd = Math.max(...view.allocations.map((a) => a.endTime));
   const t = badgeThresholds();
   return (
-    <div style={{ marginTop: 32 }}>
+    <div>
       <div className="verdict ok">
         <span className="verdict-icon">✓</span>
         <div style={{ flex: 1 }}>
@@ -241,7 +241,7 @@ function Verified({ view }: { view: LaunchView }) {
 
       <h2 className="section-title">Check it yourself</h2>
       <div className="card">
-        <dl className="kv" style={{ marginTop: 0 }}>
+        <dl className="kv kv--text" style={{ marginTop: 0 }}>
           <dt>Policy id</dt>
           <dd>
             <a href={`${explorer}/policy/${view.policyId}`} target="_blank" rel="noreferrer">
@@ -264,7 +264,7 @@ function Verified({ view }: { view: LaunchView }) {
           <dt>Launch creator</dt>
           <dd>{view.locker}</dd>
           <dt>How we checked</dt>
-          <dd style={{ fontFamily: "var(--sans)" }}>
+          <dd>
             The terms in the launch transaction&apos;s metadata were applied to the launch policy script and hashed. The
             result equals this token&apos;s policy id, so the chain enforced exactly these terms at mint. Locks are
             counted only where the vesting datum matches those terms. Data as JSON:{" "}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/components/Icon";
 import { short } from "@/lib/format";
 import { useWallet } from "@/lib/wallet";
 
@@ -12,8 +13,9 @@ export function WalletButton() {
   if (connected) {
     return (
       <div className="wallet-menu">
-        <button className="btn ghost sm" onClick={() => setOpen(!open)}>
-          {connected.name} · <span className="mono">{short(connected.keyHash ?? connected.changeAddress, 4)}</span>
+        <button className="btn ghost" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${connected.name} wallet`}>
+          <Icon name="wallet" size={18} />
+          <span className="wallet-label mono">{short(connected.keyHash ?? connected.changeAddress, 4)}</span>
         </button>
         {open && (
           <div className="wallet-pop">
@@ -31,8 +33,9 @@ export function WalletButton() {
     );
   }
   return (
-    <button className="btn sm" onClick={() => openPicker()}>
-      Connect wallet
+    <button className="btn" onClick={() => openPicker()} aria-label="Connect wallet">
+      <Icon name="wallet" size={18} />
+      <span className="wallet-label">Connect wallet</span>
     </button>
   );
 }

@@ -48,7 +48,7 @@ export function Catalog({ launches, linkTx }: { launches: LaunchView[]; linkTx: 
   );
 
   return (
-    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+    <div className="card table-card">
       <div className="catalog-bar">
         <div className="tabs" role="tablist">
           {FILTERS.map((f) => (
@@ -65,7 +65,7 @@ export function Catalog({ launches, linkTx }: { launches: LaunchView[]; linkTx: 
         </div>
         <input
           className="input"
-          style={{ maxWidth: 280, height: 38, borderRadius: 999 }}
+          style={{ maxWidth: 280, height: 40 }}
           placeholder="Search ticker or policy id"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
