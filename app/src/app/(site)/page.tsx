@@ -25,7 +25,22 @@ const TILES = [
   ["w-eternl", "w-lace", "cardano"],
 ];
 
+const STEPS: { icon: IconName; title: string; body: string }[] = [
+  { icon: "mint", title: "Mint and lock", body: "Create your token and mark a backer's share as tradable. It is locked in monthly parts, in the same transaction." },
+  { icon: "trade", title: "Hold or sell", body: "Backers get a date token for every locked token, named after its unlock day. They can keep it, send it or sell it." },
+  { icon: "swap", title: "Swap on the day", body: "From the unlock day, whoever holds a date token swaps it for the real token, one for one." },
+];
+
 const CARDS: { name: string; big: string; icon: IconName; body: string; points: string[]; href: string; cta: string }[] = [
+  {
+    name: "Mint",
+    big: "Already locked",
+    icon: "mint",
+    body: "Make a new token with the team's share locked from its first second.",
+    points: ["The token can't be created unless the locks are", "Let backers sell their share before it unlocks", "Nobody can ever mint more"],
+    href: "/launch",
+    cta: "Mint a token",
+  },
   {
     name: "Lock",
     big: "Until a date",
@@ -78,8 +93,9 @@ const VERSUS: { title: string; lock?: boolean; rows: [string, string][] }[] = [
 ];
 
 const FAQ: [string, string][] = [
-  ["Who can cancel a lock?", "Nobody. Only the person it was made for can claim, and only what has been released. A year after the schedule ends, whoever made the lock can take back anything left unclaimed."],
-  ["What are tradable tranche tokens?", "When you mint a token, a share that isn't the team's can be made tradable. Its owner gets a token for each unlock date, which they can hold or sell. From that date, whoever has it swaps it one for one for the real tokens. Team shares can never be tradable."],
+  ["Who can cancel a lock?", "Nobody. Only the person it was made for can claim, and only what has been released. A year after the schedule ends, whoever made the lock can take back anything left unclaimed. Sellable shares can never be taken back."],
+  ["What is a date token?", "We also call it a tranche token. It is a normal Cardano token that stands for one locked token on one unlock day, like STEADY.20270601. Anyone can hold it or sell it, and from that day it swaps one for one for the real token. If you lose it, nobody can get the tokens behind it."],
+  ["Can I sell tokens I locked another way?", "Not yet. Date tokens are made when you mint a new token and tick “Tradable” on a share. Locks, vesting and airdrops on existing tokens stay with the person they were made for."],
   ["What does it cost?", "Locks, vesting and airdrops cost the normal network fee, plus about 2 ADA that sits in each lock and comes back with the final claim. Minting a token also pays a launch fee, shown before you sign."],
   ["How does a buyer check a lock?", "They open the token's page. Every number is read from the chain, and every lock links to the transaction that made it."],
   ["Is this real money?", "Not yet. Tranchflow runs on preprod, Cardano's test network, where ADA is free and worth nothing."],
@@ -121,6 +137,7 @@ export default function LandingPage() {
         <Wordmark />
         <div>
           <nav aria-label="Sections">
+            <a href="#trade">Sell before unlock</a>
             <a href="#how">What you can do</a>
             <a href="#why">Why lock</a>
             <Link href="/launches">All tokens</Link>
@@ -132,9 +149,12 @@ export default function LandingPage() {
       <main>
         <section className="lp-wrap lp-hero">
           <h1>
-            <span>Lock tokens.</span> <span>Prove it.</span>
+            <span>Locked tokens</span> <span>you can sell</span>
           </h1>
-          <p>Lock, vest or airdrop any Cardano token. It comes out on the dates you set, and anyone can check.</p>
+          <p>
+            Launch a Cardano token with the team and backers locked. The team waits for its dates. Backers get tokens they
+            can sell today, and whoever holds them on the unlock day swaps them for the real thing.
+          </p>
           <OpenAppButton className="btn lg">Try it free</OpenAppButton>
           <div className="lp-stage">
             <Tiles logos={far1} far />
@@ -147,9 +167,37 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="trade" className="lp-wrap lp-sect">
+          <h2>Sell your share without breaking the lock</h2>
+          <ol className="lp-grid">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className={i === 1 ? "lp-cell lp-cell--yellow" : "lp-cell"}>
+                <span className={i === 1 ? "lp-icon lp-icon--white" : "lp-icon"}>
+                  <Icon name={s.icon} size={24} />
+                </span>
+                <div>
+                  <h3>
+                    {i + 1}. {s.title}
+                  </h3>
+                  <p>{s.body}</p>
+                </div>
+              </li>
+            ))}
+            <li className="lp-cell lp-cell--wide lp-cell--row">
+              <div>
+                <h3>Not for the team</h3>
+                <p>When a share is marked as the team&apos;s, the contract refuses to make it sellable. Buyers see that mark on the token&apos;s page.</p>
+              </div>
+              <Link href="/launch" className="btn lg">
+                Mint a token
+              </Link>
+            </li>
+          </ol>
+        </section>
+
         <section id="how" className="lp-wrap lp-sect">
-          <h2>Lock it, vest it, drop it</h2>
-          <ul className="lp-grid">
+          <h2>Four ways to use it</h2>
+          <ul className="lp-grid lp-grid--four">
             {CARDS.map((c, i) => (
               <li key={c.name} className={`lp-card ${i === 0 ? "lp-card--first" : "lp-card--glow"}`}>
                 <span className="lp-icon">

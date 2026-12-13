@@ -8,7 +8,7 @@ const STEPS = [
   {
     tag: "01",
     title: "Pick what to do",
-    body: "Lock tokens until a date, vest them to a team with a cliff, airdrop them to a list of wallets, or mint a new token with its team allocation locked from the start.",
+    body: "Lock tokens until a date, vest them to a team with a cliff, airdrop them to a list of wallets, or mint a new token with its team share locked from the start and backer shares they can sell early.",
     href: "/lock",
     cta: "See the products",
   },
@@ -29,7 +29,7 @@ const STEPS = [
   {
     tag: "04",
     title: "Share the proof, claim on schedule",
-    body: "Every lock gets a public row on its token's page, linked to its transaction. Recipients open Claim and take what has vested whenever they like.",
+    body: "Every lock gets a public row on its token's page, linked to its transaction. Recipients open Claim and take what has vested. Holders of date tokens swap them on the token's page from the unlock day.",
     href: "/launches",
     cta: "Browse tokens",
   },

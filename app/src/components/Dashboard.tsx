@@ -14,7 +14,7 @@ const ACTIONS: { href: string; icon: IconName; title: string; body: string }[] =
   { href: "/lock", icon: "lock", title: "Lock tokens", body: "Hold them until a date" },
   { href: "/vesting", icon: "vest", title: "Create vesting", body: "Pay a team bit by bit" },
   { href: "/airdrop", icon: "drop", title: "Send an airdrop", body: "Paste wallets and amounts" },
-  { href: "/launch", icon: "mint", title: "Mint a token", body: "Team share locked at mint" },
+  { href: "/launch", icon: "mint", title: "Mint a token", body: "Locked shares backers can sell" },
 ];
 
 const KIND: Record<LockRow["kind"], string> = {

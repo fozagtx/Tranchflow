@@ -53,24 +53,60 @@ function LivePanel({ tokens }: { tokens: LockedToken[] | null }) {
   );
 }
 
-const TOTAL = 900_000n;
+const STORY = [
+  { who: "Ana backs a launch", what: "Her 1,000 tokens are locked until 1 June", holder: "Ana", state: "Locked" },
+  { who: "She gets 1,000 DEMO.20270601", what: "One date token for every locked token", holder: "Ana", state: "Hers to keep or sell" },
+  { who: "Ana sells them to Ben in March", what: "The real tokens have not moved", holder: "Ben", state: "Still locked" },
+  { who: "On 1 June, Ben swaps them", what: "Date tokens in, real tokens out, one for one", holder: "Ben", state: "Has 1,000 DEMO" },
+];
 
-/** A year going by on one example schedule: 3 months of nothing, then a ninth each month. */
-function SchedulePanel() {
-  const month = useBeat(13, 900);
-  const open = Math.max(0, month - 3);
+/** One tranche token's life: minted against a lock, sold, then swapped for the real tokens. */
+function TradePanel() {
+  const at = useBeat(STORY.length, 2600);
+  const now = STORY[at]!;
   return (
     <>
-      <h3>Out bit by bit</h3>
-      <p style={{ margin: "10px 0 0" }}>Example: 900,000 tokens, nothing for 3 months, then 9 months of release.</p>
-      <div className="lp-months" aria-hidden="true">
-        {Array.from({ length: 12 }, (_, i) => (
-          <span key={i} className={i < month ? "on" : undefined} style={{ height: `${i < 3 ? 6 : 6 + ((i - 2) / 9) * 94}%` }} />
-        ))}
+      <div className="lp-panel-top">
+        <h3>Sell before the unlock</h3>
+        <span className="pill">Example</span>
       </div>
+      <ol className="lp-story">
+        {STORY.map((s, i) => (
+          <li key={s.who} className={i === at ? "on" : undefined}>
+            <span>{i + 1}</span>
+            <div>
+              <b>{s.who}</b>
+              <small>{s.what}</small>
+            </div>
+          </li>
+        ))}
+      </ol>
       <div className="lp-total">
-        <span>{month === 0 ? "Day one" : `After month ${month}`}</span>
-        <strong>{amount((TOTAL * BigInt(open)) / 9n)}</strong>
+        <span>{now.holder}</span>
+        <strong>{now.state}</strong>
+      </div>
+    </>
+  );
+}
+
+function SwapPanel() {
+  const open = useBeat(2, 2600) === 1;
+  return (
+    <>
+      <div className="lp-panel-top">
+        <h3>Swap on the day</h3>
+        <span className="pill">Example</span>
+      </div>
+      <div className="lp-try">
+        <div>
+          <p>You hand in</p>
+          <strong>1,000 DEMO.20270601</strong>
+        </div>
+        <div>
+          <p>{open ? "From 1 June 2027" : "Before 1 June 2027"}</p>
+          <strong className={open ? "lp-yes" : "lp-no"}>{open ? "You get 1,000 DEMO" : "Rejected: too early"}</strong>
+        </div>
+        <p className="lp-ink-note">Whoever holds the date tokens can swap them. They are burned as the real tokens come out.</p>
       </div>
     </>
   );
@@ -95,12 +131,13 @@ function EarlyPanel() {
   );
 }
 
-/** Three panels that open one at a time. `tokens` is null while the chain is being read, or when it cannot be. */
+/** Four panels that open one at a time. `tokens` is null while the chain is being read, or when it cannot be. */
 export function HeroPanels({ tokens }: { tokens: LockedToken[] | null }) {
   const [active, setActive] = useState(0);
   const panels: { title: string; icon: IconName; content: ReactNode }[] = [
+    { title: "Sell before unlock", icon: "trade", content: <TradePanel /> },
+    { title: "Swap on the day", icon: "swap", content: <SwapPanel /> },
     { title: "Locked right now", icon: "lock", content: <LivePanel tokens={tokens} /> },
-    { title: "Out bit by bit", icon: "vest", content: <SchedulePanel /> },
     { title: "Never early", icon: "shield", content: <EarlyPanel /> },
   ];
   return (

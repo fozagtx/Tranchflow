@@ -1,6 +1,8 @@
 # Tranchflow
 
-**Token locks, vesting and airdrops for Cardano native tokens, held by IOG's ContractsLibrary vesting contract, with a public proof page for every lock.**
+**Launch a Cardano token with the team and backers locked, and let backers sell their share before it unlocks.**
+
+Backers get one date token (like `STEADY.20270601`) per locked token, and whoever holds it on the unlock day swaps it 1:1 for the real one. A share marked as the team's can never be sold early. Tranchflow also does plain token locks, vesting and airdrops for any native token. Everything is held by IOG's ContractsLibrary vesting contract, and every lock has a public proof page.
 
 Tranchflow brings Streamflow-style token distribution to Cardano. A team can lock liquidity until a date, vest a team or investors with a cliff and a linear release, airdrop to a list of wallets, or mint a new token whose team allocation is locked in the same transaction. Holders open any token by its policy id and see every lock on it, read straight from the chain.
 

@@ -9,7 +9,7 @@ const funnel = Funnel_Display({ variable: "--font-funnel", weight: "600", subset
 
 export const metadata: Metadata = {
   title: "Tranchflow",
-  description: "Token locks, vesting and airdrops for Cardano native tokens, held by IOG's ContractsLibrary vesting contract, with a public proof page for every lock.",
+  description: "Launch a Cardano token with the team and backers locked. The team waits for its dates; backers can sell their share before it unlocks, and the buyer swaps it for the real tokens on the day.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
