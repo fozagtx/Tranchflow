@@ -108,6 +108,27 @@ describe("tranche schedule", () => {
   });
 });
 
+describe("launches made before tranche tokens", () => {
+  it.runIf(bundled)("keep the policy id the previous code computed", () => {
+    // Same terms run through commit 69293ec gave this policy id.
+    const legacy: LaunchTerms = {
+      tokenName: "554e525547",
+      supply: 1_000_000n,
+      seed: { txHash: "00".repeat(32), outputIndex: 0 },
+      locker: KEY,
+      allocations: scheduleAllocations(
+        [{ label: "Team", beneficiary: KEY, bps: 2000, cliffMs: DAY_MS, durationMs: 10 * DAY_MS }],
+        1_000_000n,
+        1_000_000,
+      ),
+      vestingHash: vestingHash(),
+      settingsPolicy: "11".repeat(28),
+      settingsTokenName: "73657474696e6773",
+    };
+    expect(policyIdOf(legacy)).toBe("1cae41777e6c9a97ae5692e41df36f95d57a951fd401fc474d723349");
+  });
+});
+
 describe("tranche tokens", () => {
   it("names a tranche token after its unlock day, as the contract does", () => {
     expect(utcDateDigits(Date.UTC(2027, 5, 1))).toBe("20270601");
