@@ -1,6 +1,6 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
-# Part of unrugged-launch
+# Off-chain component (MeshJS + contracts-library, beta) — locks, launches and
+# claims, plus the Settings instance
+# Part of Tranchflow
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
 # range of @contracts-library/meshjs, whose Settings parts src/settings.ts
@@ -31,7 +31,7 @@ dev: _install
     npm run start
 
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
+# key, and save it to settings.json. Launches read their fee from it. <delay> is the
 # minimum ms between proposing a change and applying it.
 settings-init fee="100" delay="0": _install
     npx tsx src/cli.ts settings-init {{fee}} {{delay}}

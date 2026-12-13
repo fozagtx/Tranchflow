@@ -40,7 +40,7 @@ app/           Next.js 16: landing, dashboard, lock/vesting/airdrop/mint forms, 
 devnet/        Yaci DevKit setup used by the end-to-end tests
 blueprint/     CIP-57 blueprint (plutus.json)
 deployments/   Where the preprod deployment lives
-spec/          Protocol notes
+docs/          How it works, contract rules, development
 ```
 
 ## What we reused and what we wrote

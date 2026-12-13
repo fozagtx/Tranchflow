@@ -25,7 +25,7 @@ export type AllocationView = {
 /** One tranche token of a launch: a claim on real tokens unlocking on one day. */
 export type TrancheView = {
   unit: string;
-  /** Readable asset name, like STEADY.20270601. */
+  /** Readable asset name, like ALDER.20270601. */
   name: string;
   /** When the backing locks open (00:00 UTC). */
   unlocksAt: number;

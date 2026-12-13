@@ -8,7 +8,7 @@
 
 Lock the team's tokens the moment you launch on Cardano. Early backers can still sell their position, and anyone can check every unlock date.
 
-[Open the app](https://tranchflow.vercel.app) · [How it works](docs/how-it-works.md) · [Protocol spec](spec/tranches.md) · [Development](docs/development.md)
+[Open the app](https://tranchflow.vercel.app) · [How it works](docs/how-it-works.md) · [Contract rules](docs/tranches.md) · [Development](docs/development.md)
 
 </div>
 

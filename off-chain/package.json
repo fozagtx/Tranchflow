@@ -1,7 +1,7 @@
 {
   "name": "unrugged-launch-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for unrugged-launch — importable as a library",
+  "description": "Transaction builders for Tranchflow locks, launches and claims — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

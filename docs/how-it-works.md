@@ -26,7 +26,7 @@ Because the policy is parameterised by the full terms, a token's policy id is a 
 
 ## Tradable tranche tokens
 
-A launch allocation can be marked **tradable** (never a team one). It is locked as monthly date locks behind a small redeem script, and the beneficiary gets one fungible native token per locked token per unlock day, named like `ALDER.20270601`. Those tokens trade like any other. From the unlock day, whoever holds them burns them 1:1 for the real tokens; the redeem script (`on-chain/validators/redeem.ak`) makes every real token that leaves a tradable lock burn one tranche token of its own day. No NFTs, and the ContractsLibrary vesting validator is used unchanged. Full rules: [`spec/tranches.md`](../spec/tranches.md). The redeem script needs a one-time stake registration per network: `npx tsx src/cli.ts register-redeem`.
+A launch allocation can be marked **tradable** (never a team one). It is locked as monthly date locks behind a small redeem script, and the beneficiary gets one fungible native token per locked token per unlock day, named like `ALDER.20270601`. Those tokens trade like any other. From the unlock day, whoever holds them burns them 1:1 for the real tokens; the redeem script (`on-chain/validators/redeem.ak`) makes every real token that leaves a tradable lock burn one tranche token of its own day. No NFTs, and the ContractsLibrary vesting validator is used unchanged. Full rules: [tradable tranche tokens](tranches.md). The redeem script needs a one-time stake registration per network: `npx tsx src/cli.ts register-redeem`.
 
 ## Reading the chain
 
