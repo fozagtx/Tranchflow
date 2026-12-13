@@ -17,6 +17,14 @@ export const DAY_MS = 86_400_000;
 export const MAX_ALLOCATIONS = 4;
 /** Default time after full vesting before the locker may recover the rest. */
 export const DEFAULT_RECOVERY_GRACE_MS = 365 * DAY_MS;
+/**
+ * The most tranches one launch may mint. A launch with one locked allocation
+ * and 12 tranches uses about 8 M of the 14 M memory units a transaction may
+ * use (measured by the on-chain test `twelve_tranches_and_a_team_lock_succeed`).
+ */
+export const MAX_TRANCHES = 12;
+/** Spacing of the tranches of a tradable allocation: one calendar month. */
+export const TRANCHE_MONTHS = 1;
 
 /** One allocation as the wizard collects it. */
 export type AllocationSpec = {
@@ -30,6 +38,13 @@ export type AllocationSpec = {
   cliffMs: number;
   /** Time from the end of the cliff until everything has vested (ms). */
   durationMs: number;
+  /** A team allocation: always locked to its key, never tradable. */
+  team?: boolean;
+  /**
+   * Tradable: split into monthly tranches, each a date lock opening at 00:00
+   * UTC, with a tranche token minted per tranche to the beneficiary.
+   */
+  tradable?: boolean;
 };
 
 /** One allocation with its amount and absolute times, as the launch locks it. */
@@ -40,6 +55,10 @@ export type ScheduledAllocation = {
   startTime: number;
   endTime: number;
   recoveryTime: number;
+  /** A team allocation (never tradable). */
+  team: boolean;
+  /** A tranche: locked behind the redeem script, with tranche tokens minted. */
+  tradable: boolean;
 };
 
 const KEY_HASH = /^[0-9a-f]{56}$/;
@@ -73,17 +92,84 @@ export function validateSpecs(
     if (!Number.isFinite(s.durationMs) || s.durationMs <= 0) {
       problems.push(`${name}: the vesting duration must be positive.`);
     }
+    if (s.team && s.tradable) {
+      problems.push(`${name}: a team allocation cannot be tradable; team tokens stay locked to their key.`);
+    }
     total += s.bps;
   });
+  const tranches = specs.reduce((n, s) => n + (s.tradable ? trancheCount(s.durationMs) : 0), 0);
+  if (tranches > MAX_TRANCHES) {
+    problems.push(`At most ${MAX_TRANCHES} monthly tranches in one launch (these allocations make ${tranches}).`);
+  }
   if (total > Number(BPS)) {
     problems.push("The locked shares add up to more than 100 % of the supply.");
   }
   specs.forEach((s, i) => {
     if (supply > 0n && s.bps > 0 && amountOf(supply, s.bps) === 0n) {
       problems.push(`Allocation ${i + 1}: its share rounds to zero tokens.`);
+    } else if (
+      s.tradable &&
+      supply > 0n &&
+      s.bps > 0 &&
+      amountOf(supply, s.bps) < BigInt(trancheCount(s.durationMs))
+    ) {
+      problems.push(`Allocation ${i + 1}: its share is too small to split into monthly tranches.`);
     }
   });
   return problems;
+}
+
+/** How many monthly tranches a tradable allocation's duration makes (at least 1). */
+export function trancheCount(durationMs: number): number {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return 1;
+  return Math.max(1, Math.round(durationMs / (30 * DAY_MS)));
+}
+
+/** The first 00:00 UTC at or after `ms`. */
+export function nextUtcMidnight(ms: number): number {
+  return Math.ceil(ms / DAY_MS) * DAY_MS;
+}
+
+/** `ms` (a 00:00 UTC) moved `months` calendar months on, day clamped to the month. */
+export function addUtcMonths(ms: number, months: number): number {
+  const d = new Date(ms);
+  const day = d.getUTCDate();
+  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  return Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), Math.min(day, lastDay));
+}
+
+/**
+ * Split a tradable allocation of `amount` into monthly tranches: the first
+ * opens at the first 00:00 UTC on or after the end of the cliff, then one per
+ * calendar month. Each is a date lock (one millisecond long) ending at its
+ * unlock time. The amount is split evenly; the last tranche takes the rest.
+ */
+export function trancheSchedule(
+  spec: AllocationSpec,
+  amount: bigint,
+  launchMs: number,
+  graceMs: number,
+): ScheduledAllocation[] {
+  const count = trancheCount(spec.durationMs);
+  // +1: the tranche starts one millisecond before its unlock, and must not
+  // start before the launch transaction's validity bound.
+  const first = nextUtcMidnight(launchMs + spec.cliffMs + 1);
+  const each = amount / BigInt(count);
+  const label = spec.label.trim();
+  return Array.from({ length: count }, (_, i) => {
+    const endTime = addUtcMonths(first, i * TRANCHE_MONTHS);
+    return {
+      label: count === 1 ? label : `${label} ${i + 1}/${count}`.trim(),
+      beneficiary: spec.beneficiary.toLowerCase(),
+      amount: i === count - 1 ? amount - each * BigInt(count - 1) : each,
+      startTime: endTime - 1,
+      endTime,
+      recoveryTime: endTime + graceMs,
+      team: false,
+      tradable: true,
+    };
+  });
 }
 
 /** The token amount of a share: floor(supply * bps / 10000). */
@@ -105,17 +191,22 @@ export function scheduleAllocations(
   const problems = validateSpecs(specs, supply);
   if (problems.length > 0) throw new Error(problems.join(" "));
   if (!(graceMs > 0)) throw new Error("The recovery grace must be positive.");
-  return specs.map((s) => {
+  return specs.flatMap((s) => {
+    if (s.tradable) return trancheSchedule(s, amountOf(supply, s.bps), launchMs, graceMs);
     const startTime = launchMs + s.cliffMs;
     const endTime = startTime + s.durationMs;
-    return {
-      label: s.label.trim(),
-      beneficiary: s.beneficiary.toLowerCase(),
-      amount: amountOf(supply, s.bps),
-      startTime,
-      endTime,
-      recoveryTime: endTime + graceMs,
-    };
+    return [
+      {
+        label: s.label.trim(),
+        beneficiary: s.beneficiary.toLowerCase(),
+        amount: amountOf(supply, s.bps),
+        startTime,
+        endTime,
+        recoveryTime: endTime + graceMs,
+        team: s.team === true,
+        tradable: false,
+      },
+    ];
   });
 }
 

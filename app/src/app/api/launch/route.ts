@@ -29,6 +29,8 @@ export async function POST(request: Request) {
       bps: Number(a?.bps),
       cliffMs: nonNegativeMs(a?.cliffMs, "Cliff"),
       durationMs: nonNegativeMs(a?.durationMs, "Duration"),
+      team: a?.team === true,
+      tradable: a?.tradable === true,
     }));
     const problems = validateSpecs(specs, supply);
     if (problems.length > 0) throw new BadRequest(problems.join(" "));

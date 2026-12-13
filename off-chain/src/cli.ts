@@ -7,6 +7,8 @@ import {
   hasBlueprint,
   launchCompiledCode,
   paymentKeyHash,
+  redeemHash,
+  registerRedeemParts,
 } from "./contract.js";
 import {
   createContextFromEnv,
@@ -32,6 +34,7 @@ import { chainTime, launchSettings } from "./settings.js";
 //   npx tsx src/cli.ts set-fee <ada>                 # propose + apply
 //   npx tsx src/cli.ts launch <ticker> <supply> <teamBps> <cliffMinutes> <vestMinutes>
 //   npx tsx src/cli.ts claim <policyId+assetName>
+//   npx tsx src/cli.ts register-redeem              # once per network, 2 ada deposit
 
 const ADA = 1_000_000n;
 const MINUTE_MS = 60_000;
@@ -214,6 +217,22 @@ async function claim(unit: string): Promise<void> {
   }
 }
 
+/**
+ * Register the tranche redeem script's stake credential. Needed once per
+ * network before any tranche token can be redeemed (the redeem script runs as
+ * a zero withdrawal). Pays the ledger's stake deposit, which stays locked:
+ * the script never allows unregistering.
+ */
+async function registerRedeem(): Promise<void> {
+  const { provider, wallet, network } = await connect();
+  const builder = new TxBuilder({ network, provider });
+  const built = await builder.build(registerRedeemParts(), { payer: wallet });
+  await built.sign();
+  await built.submit();
+  await waitForTx(provider, built.txHash);
+  console.log(`Registered the redeem script ${redeemHash()}: ${built.txHash}`);
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   switch (command) {
@@ -246,8 +265,11 @@ async function main(): Promise<void> {
       if (!args[0]) throw new Error("usage: claim <policyId+assetName>");
       await claim(args[0]);
       break;
+    case "register-redeem":
+      await registerRedeem();
+      break;
     default:
-      throw new Error(`Unknown command "${command}". Use: status | settings-init | set-fee | launch | claim`);
+      throw new Error(`Unknown command "${command}". Use: status | settings-init | set-fee | launch | claim | register-redeem`);
   }
 }
 

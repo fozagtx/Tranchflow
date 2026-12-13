@@ -22,6 +22,7 @@ import {
   type TxBuilder,
   type UTxO,
   validity,
+  withdrawal,
 } from "@meshsdk/core";
 import {
   authorizationParts,
@@ -29,12 +30,15 @@ import {
   claimParts,
   claimRedeemer,
   lockParts,
+  registerWithdrawalScript,
   type VestingDatum,
+  vestingDatumToData,
   vestingScript,
   vestingScriptAddress,
 } from "@contracts-library/meshjs";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
+import { LEGACY_V1_LAUNCH_COMPILED_CODE } from "./legacy-launch-v1.js";
 import {
   type AllocationSpec,
   DEFAULT_RECOVERY_GRACE_MS,
@@ -106,6 +110,16 @@ export function launchCompiledCode(): string {
   return findValidator(bundledBlueprint, "launch_token.mint");
 }
 
+/** The compiled `tranche_redeem` script, unparameterised. */
+export function redeemCompiledCode(): string {
+  if (bundledBlueprint === null) {
+    throw new Error(
+      "No blueprint was bundled into this build. Build the on-chain component first.",
+    );
+  }
+  return findValidator(bundledBlueprint, "tranche_redeem.withdraw");
+}
+
 /** Reads the chain and submits. Every Mesh provider is both. */
 export type ChainProvider = IFetcher & ISubmitter;
 
@@ -141,6 +155,11 @@ export type LaunchTerms = {
   allocations: ScheduledAllocation[];
   /** Hash of the linear vesting validator the locks sit at. */
   vestingHash: string;
+  /**
+   * Hash of the tranche redeem script. Absent on launches made before tranche
+   * tokens existed ("v1"), which verify against the policy as first deployed.
+   */
+  redeemHash?: string;
   settingsPolicy: string;
   settingsTokenName: string;
 };
@@ -152,29 +171,113 @@ export function vestingHash(): string {
 }
 
 const keyCredential = (hash: string): Data => mConStr0([hash]);
+/** Aiken's Bool: False is constructor 0, True constructor 1. */
+const bool = (b: boolean): Data => (b ? mConStr1([]) : mConStr0([]));
+
+/** Whether these terms predate tranche tokens (no redeem script named). */
+export function isLegacyTerms(t: LaunchTerms): boolean {
+  return t.redeemHash === undefined;
+}
 
 /** `LaunchConfig` as Plutus data, field for field as in launch.ak. */
 export function termsToData(t: LaunchTerms): Data {
+  if (isLegacyTerms(t)) {
+    // The v1 shape: no team/tradable flags, no redeem hash.
+    return mConStr0([
+      t.tokenName,
+      t.supply,
+      mConStr0([t.seed.txHash, t.seed.outputIndex]),
+      keyCredential(t.locker),
+      t.allocations.map((a) =>
+        mConStr0([keyCredential(a.beneficiary), a.amount, a.startTime, a.endTime, a.recoveryTime]),
+      ),
+      t.vestingHash,
+      t.settingsPolicy,
+      t.settingsTokenName,
+    ]);
+  }
   return mConStr0([
     t.tokenName,
     t.supply,
     mConStr0([t.seed.txHash, t.seed.outputIndex]),
     keyCredential(t.locker),
     t.allocations.map((a) =>
-      mConStr0([keyCredential(a.beneficiary), a.amount, a.startTime, a.endTime, a.recoveryTime]),
+      mConStr0([
+        keyCredential(a.beneficiary),
+        a.amount,
+        a.startTime,
+        a.endTime,
+        a.recoveryTime,
+        bool(a.team),
+        bool(a.tradable),
+      ]),
     ),
     t.vestingHash,
+    t.redeemHash as string,
     t.settingsPolicy,
     t.settingsTokenName,
   ]);
 }
 
-/** The parameterised `launch_token` script. */
+/** The parameterised `launch_token` script (v1 code for v1 terms). */
 export function launchScript(terms: LaunchTerms) {
+  const compiled = isLegacyTerms(terms) ? LEGACY_V1_LAUNCH_COMPILED_CODE : launchCompiledCode();
   return {
-    code: applyParamsToScript(launchCompiledCode(), [termsToData(terms)], "Mesh"),
+    code: applyParamsToScript(compiled, [termsToData(terms)], "Mesh"),
     version: LANGUAGE_VERSION,
   };
+}
+
+// ---------------------------------------------------------- Tranche tokens
+
+/**
+ * The tranche redeem script, parameterised by the vesting validator's hash.
+ * Every tradable allocation's lock names it as beneficiary and locker.
+ */
+export function redeemScript() {
+  return {
+    code: applyParamsToScript(redeemCompiledCode(), [vestingHash()], "Mesh"),
+    version: LANGUAGE_VERSION,
+  };
+}
+
+/** Hash of the tranche redeem script. */
+export function redeemHash(): string {
+  const script = redeemScript();
+  return resolveScriptHash(script.code, script.version);
+}
+
+/** Milliseconds in a day. */
+const DAY = 86_400_000;
+
+/** YYYYMMDD of a POSIX ms time, in UTC (mirrors `tranches.date_digits`). */
+export function utcDateDigits(ms: number): string {
+  const d = new Date(Math.floor(ms / DAY) * DAY);
+  const pad = (n: number, w: number) => n.toString().padStart(w, "0");
+  return pad(d.getUTCFullYear(), 4) + pad(d.getUTCMonth() + 1, 2) + pad(d.getUTCDate(), 2);
+}
+
+/**
+ * The tranche token's asset name (hex) for a token (asset name hex) unlocking
+ * at `endTime`: the token name, "." and YYYYMMDD (mirrors `tranche_name`).
+ */
+export function trancheName(tokenNameHex: string, endTime: number): string {
+  return tokenNameHex + stringToHex(`.${utcDateDigits(endTime)}`);
+}
+
+/** Whether a schedule is a tranche lock's: a date lock opening at 00:00 UTC. */
+export function isTrancheSchedule(startTime: number, endTime: number): boolean {
+  return endTime > 0 && endTime % DAY === 0 && startTime + 1 === endTime;
+}
+
+/**
+ * The parts that register the redeem script's stake credential, once per
+ * network, so that zero withdrawals from it are valid. Pays the ledger's stake
+ * deposit (2 ada on mainnet and the public testnets), refundable only by
+ * unregistering, which the script never allows.
+ */
+export function registerRedeemParts(): PartEntry[] {
+  return [registerWithdrawalScript(redeemScript())];
 }
 
 /** The policy id the terms commit to. */
@@ -183,12 +286,27 @@ export function policyIdOf(terms: LaunchTerms): string {
   return resolveScriptHash(script.code, script.version);
 }
 
-/** The vesting datum an allocation is locked with. */
+/**
+ * The vesting datum an allocation is locked with. A tradable allocation's lock
+ * names the redeem script as beneficiary and locker; every other lock names
+ * the beneficiary's key and the creator's key.
+ */
 export function lockDatum(
   terms: LaunchTerms,
   policyId: string,
   allocation: ScheduledAllocation,
 ): VestingDatum {
+  if (allocation.tradable && !isLegacyTerms(terms)) {
+    const redeem = { kind: "script" as const, hash: terms.redeemHash as string };
+    return {
+      beneficiary: redeem,
+      locker: redeem,
+      vesting: [{ policyId, assetName: terms.tokenName, total: allocation.amount }],
+      startTime: allocation.startTime,
+      endTime: allocation.endTime,
+      recoveryTime: allocation.recoveryTime,
+    };
+  }
   return {
     beneficiary: { kind: "key", hash: allocation.beneficiary },
     locker: { kind: "key", hash: terms.locker },
@@ -228,7 +346,7 @@ export function termsFromJson(text: string): LaunchTerms {
     return v;
   };
   if (!Array.isArray(j.allocations)) throw new Error("Bad allocations");
-  return {
+  const terms: LaunchTerms = {
     tokenName: hex(j.tokenName, "tokenName"),
     supply: BigInt(j.supply),
     seed: { txHash: hex(j.seed?.txHash, "seed"), outputIndex: int(j.seed?.outputIndex, "seed") },
@@ -240,11 +358,15 @@ export function termsFromJson(text: string): LaunchTerms {
       startTime: int(a.startTime, "startTime"),
       endTime: int(a.endTime, "endTime"),
       recoveryTime: int(a.recoveryTime, "recoveryTime"),
+      team: a.team === true,
+      tradable: a.tradable === true,
     })),
     vestingHash: hex(j.vestingHash, "vestingHash"),
     settingsPolicy: hex(j.settingsPolicy, "settingsPolicy"),
     settingsTokenName: hex(j.settingsTokenName, "settingsTokenName"),
   };
+  if (j.redeemHash !== undefined) terms.redeemHash = hex(j.redeemHash, "redeemHash");
+  return terms;
 }
 
 const utf8Hex = (s: string) =>
@@ -280,7 +402,9 @@ export function termsFromMetadata(value: unknown): { terms: LaunchTerms; ticker:
  * allocations were locked as stated at mint.
  */
 export function verifyTerms(terms: LaunchTerms, policyId: string): boolean {
-  return terms.vestingHash === vestingHash() && policyIdOf(terms) === policyId;
+  if (terms.vestingHash !== vestingHash()) return false;
+  if (!isLegacyTerms(terms) && terms.redeemHash !== redeemHash()) return false;
+  return policyIdOf(terms) === policyId;
 }
 
 // ------------------------------------------------------------ Transactions
@@ -354,6 +478,10 @@ export async function buildLaunch(r: LaunchRequest): Promise<LaunchResult> {
     validUntil,
     r.recoveryGraceMs ?? DEFAULT_RECOVERY_GRACE_MS,
   );
+  const tradable = allocations.filter((a) => a.tradable);
+  if (tradable.length > 0 && tokenName.length / 2 + 9 > 32) {
+    throw new Error("With tradable allocations the ticker must be at most 23 bytes");
+  }
   const terms: LaunchTerms = {
     tokenName,
     supply: r.supply,
@@ -361,6 +489,7 @@ export async function buildLaunch(r: LaunchRequest): Promise<LaunchResult> {
     locker: paymentKeyHash(changeAddress),
     allocations,
     vestingHash: vestingHash(),
+    redeemHash: redeemHash(),
     settingsPolicy: r.settings.ref.policyId,
     settingsTokenName: r.settings.ref.tokenName,
   };
@@ -369,12 +498,20 @@ export async function buildLaunch(r: LaunchRequest): Promise<LaunchResult> {
   const unit = policyId + tokenName;
   const locked = allocations.reduce((sum, a) => sum + a.amount, 0n);
 
+  // The supply, plus each tradable allocation's tranche tokens (allocations
+  // unlocking the same day share one tranche token).
+  const minted: Record<string, bigint> = { [tokenName]: r.supply };
+  for (const a of tradable) {
+    const name = trancheName(tokenName, a.endTime);
+    minted[name] = (minted[name] ?? 0n) + a.amount;
+  }
+
   const parts: PartEntry[] = [
     spend.pubKey({ utxo: seed, label: "seed" }),
     mint.plutus({
       script,
       redeemer: { data: mConStr0([]) },
-      assets: { [tokenName]: r.supply },
+      assets: minted,
     }),
     referenceInput({ utxo: r.settings.utxo, label: "settings" }),
     ...allocations.flatMap((a) =>
@@ -386,6 +523,15 @@ export async function buildLaunch(r: LaunchRequest): Promise<LaunchResult> {
         ],
         minUtxoLovelace: MIN_OUTPUT_LOVELACE,
         networkId: r.networkId,
+      }),
+    ),
+    // Each tradable allocation's tranche tokens go to its beneficiary, in an
+    // output of their own.
+    ...tradable.map((a) =>
+      output({
+        address: keyAddress(a.beneficiary, r.networkId),
+        value: { lovelace: MIN_OUTPUT_LOVELACE, [policyId + trancheName(tokenName, a.endTime)]: a.amount },
+        label: "tranche",
       }),
     ),
     validity({ until: validUntil }),
@@ -627,3 +773,112 @@ export async function attemptEarlyWithdrawal(r: {
 
 /** Redeemer of a `Burn`, for completeness: the policy only allows burning. */
 export const burnRedeemer = (): Data => mConStr1([]);
+
+// ------------------------------------------------------------ Redemption
+
+/** A tranche lock and the tranche token it is redeemed with. */
+export type TrancheLock = Lock & {
+  /** Unit (policy id + asset name) of its tranche token. */
+  trancheUnit: string;
+};
+
+/**
+ * The tranche locks among `locks`: those whose datum names the redeem script
+ * and has a tranche schedule. Tranche tokens of one day redeem against any
+ * lock of that day, so locks are grouped by `trancheUnit`.
+ */
+export function trancheLocks(locks: Lock[], redeem = redeemHash()): TrancheLock[] {
+  return locks.flatMap((l) => {
+    const [asset] = l.datum.vesting;
+    if (asset === undefined || l.datum.vesting.length !== 1) return [];
+    if (l.datum.beneficiary.kind !== "script" || l.datum.beneficiary.hash !== redeem) return [];
+    if (!isTrancheSchedule(l.datum.startTime, l.datum.endTime)) return [];
+    return [{ ...l, trancheUnit: asset.policyId + trancheName(asset.assetName, l.datum.endTime) }];
+  });
+}
+
+/**
+ * Pick tranche locks of one day to release `amount` real tokens: whole locks
+ * first, largest first; the last one partly, with the rest put back under the
+ * same datum. Throws if the locks hold less than `amount`.
+ */
+export function planRedemption(
+  locks: TrancheLock[],
+  amount: bigint,
+): { lock: TrancheLock; take: bigint; putBack: bigint }[] {
+  if (amount <= 0n) throw new Error("Redeem a positive amount");
+  const units = new Set(locks.map((l) => l.trancheUnit));
+  if (units.size > 1) throw new Error("Redeem one tranche token at a time");
+  const sorted = [...locks].sort((a, b) => (a.remaining === b.remaining ? 0 : a.remaining > b.remaining ? -1 : 1));
+  const plan: { lock: TrancheLock; take: bigint; putBack: bigint }[] = [];
+  let left = amount;
+  for (const lock of sorted) {
+    if (left === 0n) break;
+    if (lock.remaining === 0n) continue;
+    const take = lock.remaining <= left ? lock.remaining : left;
+    plan.push({ lock, take, putBack: lock.remaining - take });
+    left -= take;
+  }
+  if (left > 0n) throw new Error(`The locks of this tranche hold ${amount - left}, less than ${amount}`);
+  return plan;
+}
+
+/**
+ * Build a redemption, UNSIGNED: burn `amount` tranche tokens and take the same
+ * number of real tokens out of tranche locks of that day. Only valid from the
+ * unlock day on (before it the vesting contract releases nothing). The burn
+ * runs the launch policy's `Burn`; the zero withdrawal runs the redeem script,
+ * which checks the burn matches what left the locks. The payer must hold the
+ * tranche tokens; the real tokens go to its change.
+ */
+export async function buildRedeem(r: {
+  builder: TxBuilder;
+  payer: Payer;
+  terms: LaunchTerms;
+  locks: TrancheLock[];
+  amount: bigint;
+  now: number;
+  networkId: number;
+}): Promise<BuiltTx> {
+  if (isLegacyTerms(r.terms)) throw new Error("This launch has no tranche tokens");
+  const plan = planRedemption(r.locks, r.amount);
+  const first = plan[0]!.lock;
+  if (r.now < first.datum.endTime) {
+    throw new Error(`This tranche unlocks on ${new Date(first.datum.endTime).toISOString().slice(0, 10)}`);
+  }
+  const policyId = first.trancheUnit.slice(0, 56);
+  const name = first.trancheUnit.slice(56);
+  const redeem = redeemScript();
+  const parts: PartEntry[] = [
+    ...plan.map(({ lock }) =>
+      spend.plutus({
+        utxo: lock.utxo,
+        script: vestingScript(),
+        redeemer: { data: claimRedeemer() },
+      }),
+    ),
+    ...plan
+      .filter((p) => p.putBack > 0n)
+      .map(({ lock, putBack }) =>
+        output({
+          address: lock.utxo.output.address,
+          value: { lovelace: MIN_OUTPUT_LOVELACE, [lock.datum.vesting[0]!.policyId + lock.datum.vesting[0]!.assetName]: putBack },
+          datum: { type: "inline", data: vestingDatumToData(lock.datum) },
+          label: "put back",
+        }),
+      ),
+    mint.plutus({
+      script: launchScript(r.terms),
+      redeemer: { data: burnRedeemer() },
+      assets: { [name]: -r.amount },
+    }),
+    withdrawal.plutus({
+      script: redeem,
+      redeemer: { data: mConStr0([]) },
+      amount: 0n,
+    }),
+    validity({ from: r.now }),
+  ];
+  if (policyId !== policyIdOf(r.terms)) throw new Error("These locks are not this launch's");
+  return r.builder.build(parts, { payer: r.payer });
+}
