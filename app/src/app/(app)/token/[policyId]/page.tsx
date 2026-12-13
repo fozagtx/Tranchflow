@@ -5,6 +5,7 @@ import { VestingChart } from "@/components/VestingChart";
 import { amount, date, duration, explorer, percent, short } from "@/lib/format";
 import { badgeThresholds, chainNow, locksOfPolicy, readLaunch } from "@/lib/server";
 import { LocksTable } from "@/components/LocksTable";
+import { TrancheList } from "@/components/TrancheList";
 import type { AllocationView, LaunchView, LockRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -198,6 +199,13 @@ function Verified({ view }: { view: LaunchView }) {
         ))}
       </div>
 
+      {view.tranches.length > 0 && (
+        <>
+          <h2 className="section-title">Tradable tranche tokens</h2>
+          <TrancheList tranches={view.tranches} now={view.now} />
+        </>
+      )}
+
       <h2 className="section-title">Who can move what, and when</h2>
       <div className="card">
         <ul className="rules" style={{ marginTop: 0 }}>
@@ -213,6 +221,13 @@ function Verified({ view }: { view: LaunchView }) {
             After the cliff, only the named beneficiary can claim, and only the part that has vested. The rest stays at the
             vesting script under the same terms.
           </li>
+          {view.tranches.length > 0 && (
+            <li>
+              Tradable allocations are locked behind a redeem script, not a person. Their beneficiary got one tranche
+              token per locked token at mint. From each unlock day, whoever holds that day&apos;s tranche token can burn it
+              for the same number of real tokens; nobody can take them any other way, the creator included.
+            </li>
+          )}
           <li>
             After an allocation&apos;s recovery time, the launch creator (key <span className="mono">{short(view.locker)}</span>)
             can take back whatever is still in that lock, including vested tokens nobody claimed.
@@ -284,7 +299,19 @@ function Allocation({ a, view, launchedAt }: { a: AllocationView; view: LaunchVi
   return (
     <div className="card alloc">
       <div className="alloc-head">
-        <h3>{a.label || `Allocation ${a.index + 1}`}</h3>
+        <h3>
+          {a.label || `Allocation ${a.index + 1}`}
+          {a.tradable && (
+            <span className="pill" style={{ marginLeft: 8 }}>
+              Tradable
+            </span>
+          )}
+          {a.team && (
+            <span className="pill" style={{ marginLeft: 8 }}>
+              Team
+            </span>
+          )}
+        </h3>
         <span className="mono">{percent(a.amount, view.supply)} of supply</span>
       </div>
       <div className="small muted">{state}</div>

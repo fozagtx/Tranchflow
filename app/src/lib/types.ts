@@ -14,6 +14,23 @@ export type AllocationView = {
   released: string;
   claimable: string;
   locks: { txHash: string; outputIndex: number; remaining: string }[];
+  /** Marked as a team allocation at launch (never tradable). */
+  team: boolean;
+  /** Backed by tranche tokens: the lock pays whoever burns them. */
+  tradable: boolean;
+  /** Unit of its tranche token, when tradable. */
+  trancheUnit?: string;
+};
+
+/** One tranche token of a launch: a claim on real tokens unlocking on one day. */
+export type TrancheView = {
+  unit: string;
+  /** Readable asset name, like STEADY.20270601. */
+  name: string;
+  /** When the backing locks open (00:00 UTC). */
+  unlocksAt: number;
+  /** Real tokens still locked behind it: what all its holders can redeem. */
+  locked: string;
 };
 
 export type LaunchView = {
@@ -31,6 +48,8 @@ export type LaunchView = {
   vestingAddress: string;
   settingsPolicy: string;
   allocations: AllocationView[];
+  /** Tranche tokens this launch minted, one per unlock day. */
+  tranches: TrancheView[];
   totals: { locked: string; released: string; unlocked: string; committed: string };
   badge: boolean;
   now: number;

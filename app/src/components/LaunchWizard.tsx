@@ -17,7 +17,14 @@ type Row = {
   cliffUnit: Unit;
   vest: string;
   vestUnit: Unit;
+  /** Team allocation: locked to its key, never tradable. */
+  team: boolean;
+  /** Split into monthly tranche tokens the beneficiary can trade. */
+  tradable: boolean;
 };
+
+/** Monthly tranches a vesting length makes (mirrors trancheCount off-chain). */
+const trancheCount = (ms: number) => (ms > 0 ? Math.max(1, Math.round(ms / UNITS.months)) : 1);
 
 const COLORS = ["#15171c", "#4a5160", "#7d8494", "#a9aebb"];
 
@@ -29,6 +36,8 @@ const blank = (label: string, percent: string, cliff: string, vest: string): Row
   cliffUnit: "months",
   vest,
   vestUnit: "months",
+  team: label === "Team",
+  tradable: false,
 });
 
 type BuildResult = { tx: string; policyId: string; launchFee: string; fee: string };
@@ -64,6 +73,14 @@ export function LaunchWizard() {
   const problems = useMemo(() => {
     const p: string[] = [];
     if (!/^[A-Za-z0-9]{1,32}$/.test(ticker)) p.push("Ticker: 1 to 32 letters or digits.");
+    if (rows.some((r) => r.tradable) && ticker.length > 23) {
+      p.push("Ticker: at most 23 characters with tradable allocations (tranche tokens add a date).");
+    }
+    const tranches = rows.reduce(
+      (n, r) => n + (r.tradable ? trancheCount(Number(r.vest) * UNITS[r.vestUnit]) : 0),
+      0,
+    );
+    if (tranches > 12) p.push(`At most 12 monthly tranches per launch (these make ${tranches}).`);
     if (supplyBig <= 0n) p.push("Supply must be a positive whole number.");
     if (totalBps > 10000) p.push("Locked shares add up to more than 100%.");
     rows.forEach((r, i) => {
@@ -72,6 +89,7 @@ export function LaunchWizard() {
       if (!r.beneficiary.trim()) p.push(`${name}: add a beneficiary.`);
       if (!(Number(r.vest) > 0)) p.push(`${name}: vesting must be longer than 0.`);
       if (!(Number(r.cliff) >= 0)) p.push(`${name}: cliff cannot be negative.`);
+      if (r.team && r.tradable) p.push(`${name}: a team allocation cannot be tradable.`);
     });
     return p;
   }, [ticker, supplyBig, totalBps, rows]);
@@ -93,6 +111,8 @@ export function LaunchWizard() {
           bps: bpsOf(r),
           cliffMs: Math.round(Number(r.cliff) * UNITS[r.cliffUnit]),
           durationMs: Math.round(Number(r.vest) * UNITS[r.vestUnit]),
+          team: r.team,
+          tradable: r.tradable,
         })),
       });
       setBusy("Sign in your wallet…");
@@ -196,6 +216,33 @@ export function LaunchWizard() {
                 <UnitSelect value={r.vestUnit} onChange={(u) => update(i, { vestUnit: u })} />
               </div>
             </div>
+            <div className="row two" style={{ marginTop: 14 }}>
+              <label className="small">
+                <input
+                  type="checkbox"
+                  checked={r.team}
+                  onChange={(e) => update(i, { team: e.target.checked, tradable: e.target.checked ? false : r.tradable })}
+                />{" "}
+                Team allocation
+                <span className="hint" style={{ display: "block" }}>
+                  Locked to its key. The contract refuses to make it tradable.
+                </span>
+              </label>
+              <label className="small">
+                <input
+                  type="checkbox"
+                  checked={r.tradable}
+                  disabled={r.team}
+                  onChange={(e) => update(i, { tradable: e.target.checked })}
+                />{" "}
+                Tradable tranche tokens
+                <span className="hint" style={{ display: "block" }}>
+                  {r.tradable
+                    ? `${trancheCount(Number(r.vest) * UNITS[r.vestUnit])} monthly unlocks at 00:00 UTC. Each gets a token like ${ticker || "TICKER"}.20270601, burned 1:1 for real tokens after its date.`
+                    : "Split into monthly tokens the holder can sell before they unlock."}
+                </span>
+              </label>
+            </div>
           </div>
         ))}
         {rows.length < 4 && (
@@ -232,7 +279,11 @@ export function LaunchWizard() {
                     <td className="mono">{bps > 0 ? amount((supplyBig * BigInt(bps)) / 10000n) : "-"}</td>
                     <td className="small muted">
                       {cliffMs > 0 ? `${duration(cliffMs)} cliff, ` : "no cliff, "}
-                      {vestMs > 0 ? duration(vestMs) : "-"}
+                      {r.tradable
+                        ? `${trancheCount(vestMs)} tradable monthly tranches`
+                        : vestMs > 0
+                          ? duration(vestMs)
+                          : "-"}
                     </td>
                   </tr>
                 );

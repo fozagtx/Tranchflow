@@ -99,6 +99,10 @@ One transaction:
 
 Because the policy is parameterised by the full terms, a token's policy id is a hash of its own vesting terms. The token page recomputes the policy id from the published terms; if they don't match, it says so. Burning is always allowed. Claims and recovery are enforced by the ContractsLibrary vesting validator itself, unchanged.
 
+### Tradable tranche tokens
+
+A launch allocation can be marked **tradable** (never a team one). It is locked as monthly date locks behind a small redeem script, and the beneficiary gets one fungible native token per locked token per unlock day, named like `STEADY.20270601`. Those tokens trade like any other. From the unlock day, whoever holds them burns them 1:1 for the real tokens; the redeem script (`on-chain/validators/redeem.ak`) makes every real token that leaves a tradable lock burn one tranche token of its own day. No NFTs, and the ContractsLibrary vesting validator is used unchanged. Full rules: [`spec/tranches.md`](spec/tranches.md). The redeem script needs a one-time stake registration per network: `npx tsx src/cli.ts register-redeem`.
+
 ### Reading the chain
 
 Every figure in the app is read from the chain on the server. `off-chain/src/koios.ts` extends MeshJS's `KoiosProvider` and answers the few indexer lookups the app makes (latest block, transaction info and metadata, asset info) from Koios endpoints, so the same code runs on Koios, Blockfrost or a local Yaci devnet.
@@ -106,7 +110,8 @@ Every figure in the app is read from the chain on the server. `off-chain/src/koi
 ## Repository
 
 ```
-on-chain/      Aiken: launch_token policy (validators/launch.ak), Settings datum type, 26 tests
+on-chain/      Aiken: launch_token policy (validators/launch.ak), tranche_redeem script
+               (validators/redeem.ak), Settings datum type, tests
 off-chain/     TypeScript (MeshJS 2): lock, vesting, airdrop, launch, claim and cancel builders,
                schedule maths, Koios provider, CLI, deploy script, unit and devnet tests
 app/           Next.js 16: landing, dashboard, lock/vesting/airdrop/mint forms, token

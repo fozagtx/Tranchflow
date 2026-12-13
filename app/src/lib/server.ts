@@ -30,10 +30,13 @@ import {
   lockRecordFrom,
   type LockRecord,
   KoiosChainProvider,
+  trancheLocks,
+  trancheName,
+  type TrancheLock,
 } from "unrugged-launch-off-chain";
 
 import deployments from "@/config/deployments.json";
-import type { Holding, LaunchListItem, LaunchView, LockRow, Position, TrustResult } from "./types";
+import type { Holding, LaunchListItem, LaunchView, LockRow, Position, TrancheView, TrustResult } from "./types";
 
 type Provider = ChainProvider & { get(path: string): Promise<any> };
 
@@ -166,15 +169,15 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
   const assets: { asset: string; quantity: string }[] | null = await tryGet(
     `assets/policy/${policyId}`,
   );
-  if (assets && assets.length > 1) {
-    return { status: "not-ours", policyId, reason: "This policy minted more than one asset name." };
-  }
-  const info = assets?.[0] ? await tryGet(`assets/${assets[0].asset}`) : null;
+  // A launch mints its token and, for tradable allocations, one tranche token
+  // per unlock day, all in the launch transaction. Which name is the token is
+  // settled against the terms below.
+  const first = assets?.[0] ? await tryGet(`assets/${assets[0].asset}`) : null;
   // Indexers without asset endpoints (a local Yaci devnet) need the launch
   // transaction as a hint. That is safe: the terms must still hash to the
   // policy id below, so a wrong hint cannot fake a lock.
   const launchTx: string | undefined =
-    info?.initial_mint_tx_hash ?? (hintTx && /^[0-9a-f]{64}$/.test(hintTx) ? hintTx : undefined);
+    first?.initial_mint_tx_hash ?? (hintTx && /^[0-9a-f]{64}$/.test(hintTx) ? hintTx : undefined);
   if (!launchTx) return { status: "not-found", policyId };
   const published = await termsOfTx(launchTx);
   if (!published) {
@@ -186,9 +189,13 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
   }
   const { terms, ticker } = published;
   const unit = policyId + terms.tokenName;
-  if (assets?.[0] && assets[0].asset !== unit) {
-    return { status: "not-ours", policyId, reason: "The minted asset name does not match the launch terms." };
+  const trancheUnits = new Set(
+    terms.allocations.filter((a) => a.tradable).map((a) => policyId + trancheName(terms.tokenName, a.endTime)),
+  );
+  if (assets?.some((a) => a.asset !== unit && !trancheUnits.has(a.asset))) {
+    return { status: "not-ours", policyId, reason: "The minted asset names do not match the launch terms." };
   }
+  const info = assets ? await tryGet(`assets/${unit}`) : null;
   if (!verifyTerms(terms, policyId)) {
     return {
       status: "not-ours",
@@ -201,7 +208,8 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
   const now = await chainNow();
   const tx = await tryGet(`txs/${launchTx}`);
   const launchedAt = tx?.block_time ? Number(tx.block_time) * 1000 : published.blockTime;
-  const states = allocationStates(terms, policyId, await fetchLocks(c.provider, unit, c.networkId), now);
+  const locks = await fetchLocks(c.provider, unit, c.networkId);
+  const states = allocationStates(terms, policyId, locks, now);
   const sum = (f: (s: (typeof states)[number]) => bigint) => states.reduce((t, s) => t + f(s), 0n);
   const committed = sum((s) => s.amount);
   const locked = sum((s) => s.locked);
@@ -238,7 +246,11 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
         outputIndex: l.utxo.input.outputIndex,
         remaining: l.remaining.toString(),
       })),
+      team: s.team,
+      tradable: s.tradable,
+      trancheUnit: s.tradable ? policyId + trancheName(terms.tokenName, s.endTime) : undefined,
     })),
+    tranches: tranchesOf(trancheLocks(states.filter((s) => s.tradable).flatMap((s) => s.locks))),
     totals: {
       committed: committed.toString(),
       locked: locked.toString(),
@@ -249,6 +261,47 @@ export async function readLaunch(policyId: string, hintTx?: string): Promise<Tru
     now,
   };
   return view;
+}
+
+/** Tranche locks grouped by tranche token, earliest unlock first. */
+function tranchesOf(locks: TrancheLock[]): TrancheView[] {
+  const byUnit = new Map<string, TrancheView>();
+  for (const l of locks) {
+    const t = byUnit.get(l.trancheUnit) ?? {
+      unit: l.trancheUnit,
+      name: hexToText(l.trancheUnit.slice(56)),
+      unlocksAt: l.datum.endTime,
+      locked: "0",
+    };
+    t.locked = (BigInt(t.locked) + l.remaining).toString();
+    byUnit.set(l.trancheUnit, t);
+  }
+  return [...byUnit.values()].sort((a, b) => a.unlocksAt - b.unlocksAt);
+}
+
+/**
+ * What a redemption of `trancheUnit` needs: the launch terms (verified against
+ * the policy id) and the tranche locks of that day. Locks are matched to the
+ * terms' own datums, so a stray lock at the vesting address is never used.
+ */
+export async function trancheRedemption(trancheUnit: string) {
+  const policyId = trancheUnit.slice(0, 56);
+  const view = await readLaunch(policyId);
+  if (view.status !== "verified") throw new Error("That token is not a verified Tranchflow launch");
+  const published = await termsOfTx(view.launchTx);
+  if (!published) throw new Error("Launch terms not found");
+  const c = await chain();
+  const states = allocationStates(
+    published.terms,
+    policyId,
+    await fetchLocks(c.provider, view.unit, c.networkId),
+    await chainNow(),
+  );
+  const locks = trancheLocks(states.filter((s) => s.tradable).flatMap((s) => s.locks)).filter(
+    (l) => l.trancheUnit === trancheUnit,
+  );
+  if (locks.length === 0) throw new Error("Nothing is locked behind that tranche token");
+  return { terms: published.terms, locks, networkId: c.networkId };
 }
 
 /**
